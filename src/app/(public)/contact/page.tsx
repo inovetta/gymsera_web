@@ -21,8 +21,8 @@ const faqs = [
     a: 'Ensure your subscription shows as "Active" in the GymsEra mobile app. If your screen brightness is low, increase it so the scanner can read the QR code. You can also tap the QR code to refresh its dynamic security token.',
   },
   {
-    q: 'How can I cancel or freeze my gym membership?',
-    a: 'In the mobile app, navigate to My Plans → select your active subscription → tap Cancel Subscription or Request Freeze. Check our Refund & Cancellation Policy for eligibility details.',
+    q: 'How do I get a refund or freeze my gym membership?',
+    a: 'Members cannot cancel an active membership; if you do not want to renew, let it expire. If your gym\'s refund window is still open, choose Request refund on your membership (My Subscriptions in the app or on gymsera.com). This ends your membership straight away. If your plan allows freezing, choose Request freeze and give the start date, the number of days and a reason; nothing changes until the gym approves it. See our Refund & Cancellation Policy for the details.',
   },
   {
     q: 'I am a gym owner. How do I list my gym on GymsEra?',
