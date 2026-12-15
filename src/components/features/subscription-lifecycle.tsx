@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, Pause, RefreshCw, Undo2, Receipt } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
@@ -19,6 +19,8 @@ import { newRequestId } from '@/lib/api/request-id'
 import { useToast } from '@/hooks/use-toast'
 import { formatCalendarDate, formatCurrency, cn } from '@/lib/utils'
 import { MemberSubscription } from '@/types'
+import { QuoteBreakdown } from '@/components/features/quote-breakdown'
+import { Skeleton } from '@/components/ui/skeleton'
 
 /**
  * NEW-429: the "Recent Packages" parts of a membership. Every number, date and yes/no here comes from
@@ -218,21 +220,50 @@ function SubscriptionActionsInner({ subscription, subscriptionId }: Subscription
     onError: fail('Could not save the reminder'),
   })
 
+  // NEW-432: Buy Again shows the server's price for the next period and asks before it requests anything.
+  const [renewPriceChanged, setRenewPriceChanged] = useState(false)
+  const renewQuote = useQuery({
+    queryKey: ['renew-quote', subscriptionId, subscription.pricingOptionId ?? null],
+    queryFn: () => subscriptionsApi.getRenewQuote(subscriptionId, subscription.pricingOptionId ? { pricingOptionId: subscription.pricingOptionId } : undefined),
+    enabled: buyAgainOpen,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const quote = renewQuote.data
+
   const buyAgainMutation = useMutation({
-    mutationFn: () => subscriptionsApi.renewSubscription(subscriptionId),
+    mutationFn: () =>
+      subscriptionsApi.renewSubscription(subscriptionId, {
+        ...(subscription.pricingOptionId ? { pricingOptionId: subscription.pricingOptionId } : {}),
+        ...(subscription.membershipType ? { membershipType: subscription.membershipType } : {}),
+        ...(quote?.quoteId ? { quoteId: quote.quoteId } : {}),
+      }),
     onSuccess: () => {
+      setRenewPriceChanged(false)
       toast({ title: 'Renewal requested', description: 'It starts after your current period, once the gym approves and you pay.', variant: 'success' })
       setBuyAgainOpen(false)
       refresh()
     },
-    onError: (e) => { fail('Could not request the renewal')(e); setBuyAgainOpen(false); refresh() },
+    onError: (e) => {
+      const code = resolveApiError(e).code
+      if (code && ['stale_quote', 'quote_amount_mismatch', 'quote_already_used'].includes(code)) {
+        // A fresh quote and a second confirmation, not a silent retry at a different price.
+        setRenewPriceChanged(true)
+        renewQuote.refetch()
+        return
+      }
+      fail('Could not request the renewal')(e)
+      setBuyAgainOpen(false)
+      refresh()
+    },
   })
 
   const { canRequestFreeze, freezeBlocked, canWithdrawFreeze, canRefund, canSetReminder, canBuyAgain, chooseAPlan, canWithdraw } = actionFlags(subscription)
 
   const openWith = (open: (v: boolean) => void) => { setIdempotencyKey(newRequestId()); open(true) }
   const freezeValid = !!freezeStart && Number(freezeDays) >= 1 && Number.isInteger(Number(freezeDays)) && freezeReason.trim().length > 0
-  const price = money(subscription.currentPrice, currency)
   const refundAmount = money(refund?.amountPreview, currency)
 
   return (
@@ -244,7 +275,7 @@ function SubscriptionActionsInner({ subscription, subscriptionId }: Subscription
             variant="success"
             className="gap-1"
             loading={buyAgainMutation.isPending}
-            onClick={() => (subscription.priceChanged ? setBuyAgainOpen(true) : buyAgainMutation.mutate())}
+            onClick={() => { setRenewPriceChanged(false); setBuyAgainOpen(true) }}
           >
             <RefreshCw className="h-3 w-3" />
             Buy Again
@@ -409,19 +440,34 @@ function SubscriptionActionsInner({ subscription, subscriptionId }: Subscription
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Buy Again: only when the price moved since the last purchase */}
+      {/* Buy Again: the server's price for the next period, confirmed before anything is requested */}
       <AlertDialog open={buyAgainOpen} onOpenChange={setBuyAgainOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>The price has changed</AlertDialogTitle>
+            <AlertDialogTitle>{renewPriceChanged || subscription.priceChanged ? 'The price has changed' : 'Buy Again'}</AlertDialogTitle>
             <AlertDialogDescription>
-              {price ? `This plan now costs ${price}.` : 'This plan has a new price.'} Your renewal starts after your current period and needs the gym&apos;s approval and your payment.
+              {renewPriceChanged
+                ? ERROR_COPY_FALLBACK.stale_quote.en
+                : 'Your renewal starts after your current period and needs the gym\'s approval and your payment.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {renewQuote.isLoading || (renewQuote.isFetching && !quote) ? (
+            <Skeleton className="h-24 rounded-xl" aria-label="Getting the price…" />
+          ) : renewQuote.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {resolveApiError(renewQuote.error).message}{' '}
+              <button type="button" className="underline" onClick={() => renewQuote.refetch()}>Try again</button>
+            </p>
+          ) : quote ? (
+            <QuoteBreakdown quote={quote} currency={currency} />
+          ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel>Not now</AlertDialogCancel>
-            <AlertDialogAction disabled={buyAgainMutation.isPending} onClick={(e) => { e.preventDefault(); buyAgainMutation.mutate() }}>
-              {buyAgainMutation.isPending ? 'Requesting…' : price ? `Buy Again for ${price}` : 'Buy Again'}
+            <AlertDialogAction
+              disabled={buyAgainMutation.isPending || !quote || renewQuote.isFetching}
+              onClick={(e) => { e.preventDefault(); buyAgainMutation.mutate() }}
+            >
+              {buyAgainMutation.isPending ? 'Requesting…' : renewPriceChanged ? 'Confirm new price' : 'Buy Again'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

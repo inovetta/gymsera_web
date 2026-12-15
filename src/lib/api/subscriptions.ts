@@ -1,11 +1,31 @@
 import apiClient from './client'
 import { ApiResponse, MemberSubscription, Payment, Invoice } from '@/types'
+import { Quote, readQuote } from '@/lib/pricing'
 
 export interface CreateSubscriptionPayload {
   planId: string
   businessId: string
   branchId: string
   autoRenew?: boolean
+  /** NEW-432: the option the traveller chose and the server's quote for it. The server prices; no amount is sent. */
+  pricingOptionId?: string
+  membershipType?: string
+  quoteId?: string
+}
+
+export interface QuoteParams {
+  planId: string
+  businessId: string
+  branchId: string
+  pricingOptionId?: string
+  membershipType?: string
+}
+
+/** NEW-432: Buy Again keeps the option and type; the quote id binds the price the member confirmed. */
+export interface RenewPayload {
+  pricingOptionId?: string
+  membershipType?: string
+  quoteId?: string
 }
 
 /** NEW-429: a freeze is a request. The server decides every date rule and the allowance. */
@@ -35,6 +55,18 @@ export const subscriptionsApi = {
   createSubscription: async (payload: CreateSubscriptionPayload): Promise<ApiResponse<{ subscription: MemberSubscription; payment: Payment; invoice: Invoice }>> => {
     const { data } = await apiClient.post('/subscriptions', payload)
     return data
+  },
+
+  /** What POST /subscriptions will charge. Every line, the total and the labels are the server's. */
+  getQuote: async (params: QuoteParams): Promise<Quote> => {
+    const { data } = await apiClient.get('/subscriptions/quote', { params })
+    return readQuote(data?.data)
+  },
+
+  /** What Buy Again will charge for the next period (no joining fee). */
+  getRenewQuote: async (id: string, params?: { pricingOptionId?: string }): Promise<Quote> => {
+    const { data } = await apiClient.get(`/subscriptions/${id}/renew-quote`, { params })
+    return readQuote(data?.data)
   },
 
   getMySubscriptionDetail: async (id: string): Promise<ApiResponse<{ subscription: MemberSubscription; payment: Payment | null; invoice: Invoice | null }>> => {
@@ -80,8 +112,8 @@ export const subscriptionsApi = {
   },
 
   /** Buy Again: the existing renewal request. It queues after the current paid period and needs the gym's approval and payment. */
-  renewSubscription: async (id: string): Promise<ApiResponse<{ subscription: MemberSubscription }>> => {
-    const { data } = await apiClient.post(`/subscriptions/${id}/renew`)
+  renewSubscription: async (id: string, payload?: RenewPayload): Promise<ApiResponse<{ subscription: MemberSubscription }>> => {
+    const { data } = await apiClient.post(`/subscriptions/${id}/renew`, payload ?? {})
     return data
   },
 

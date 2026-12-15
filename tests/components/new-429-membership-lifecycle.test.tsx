@@ -202,20 +202,21 @@ describe('card: actions call the contract', () => {
     await waitFor(() => expect(remove).toHaveBeenCalledWith('s1'))
   })
 
-  it('Buy Again renews directly at the same price, and asks first when the price changed', async () => {
+  it('Buy Again shows the server quote first, then renews with the quote id (NEW-432)', async () => {
+    const quote = vi.spyOn(subscriptionsApi, 'getRenewQuote').mockResolvedValue({
+      quoteId: 'rq-1', expiresAt: null, currency: 'PKR', durationLabel: '1 month', effectiveMonthly: '3500.00', joiningFeeIncluded: false,
+      subtotal: '3500.00', discountTotal: '0.00', taxLine: null, total: '3500.00',
+      lines: [{ type: 'MEMBERSHIP', description: 'Monthly', amount: '3500.00' }], period: { startDate: '2027-01-01', endDate: '2027-02-01' },
+    })
     const spy = vi.spyOn(subscriptionsApi, 'renewSubscription').mockResolvedValue({ success: true, message: 'ok', data: {} } as never)
-    const { unmount } = mount(base)
-    fireEvent.click(button(/buy again/i)!)
-    await waitFor(() => expect(spy).toHaveBeenCalledWith('s1'))
-    unmount()
-    spy.mockClear()
-    mount({ ...base, priceChanged: true, currentPrice: '3500.00' })
+    mount({ ...base, pricingOptionId: 'opt-3m', membershipType: 'INDIVIDUAL' })
     fireEvent.click(button(/buy again/i)!)
     const dialog = screen.getByRole('alertdialog')
-    expect(within(dialog).getByText(/now costs/)).toHaveTextContent('3,500')
+    expect(await within(dialog).findByTestId('quote-total')).toHaveTextContent('3,500')
+    expect(quote).toHaveBeenCalledWith('s1', { pricingOptionId: 'opt-3m' })
     expect(spy).not.toHaveBeenCalled()
-    fireEvent.click(within(dialog).getByRole('button', { name: /buy again for/i }))
-    await waitFor(() => expect(spy).toHaveBeenCalledWith('s1'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Buy Again' }))
+    await waitFor(() => expect(spy).toHaveBeenCalledWith('s1', { pricingOptionId: 'opt-3m', membershipType: 'INDIVIDUAL', quoteId: 'rq-1' }))
   })
 })
 

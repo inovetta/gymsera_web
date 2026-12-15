@@ -29,7 +29,7 @@ import { discoveryApi } from '@/lib/api/discovery'
 import { VerifiedCheck } from '@/components/features/verified-check'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
-import { MembershipPlan, Branch } from '@/types'
+import { MembershipPlan, Branch, PricingOption } from '@/types'
 import { cn } from '@/lib/utils'
 
 export default function GymDetailPage() {
@@ -41,6 +41,7 @@ export default function GymDetailPage() {
   const queryClient = useQueryClient()
 
   const [selectedPlan, setSelectedPlan] = useState<MembershipPlan | null>(null)
+  const [selectedOption, setSelectedOption] = useState<PricingOption | null>(null)
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null)
   const [activeTab, setActiveTab] = useState<string>(searchParams.get('tab') || 'overview')
   const [branchSearch, setBranchSearch] = useState('')
@@ -84,12 +85,13 @@ export default function GymDetailPage() {
   const reviews = reviewsData?.data?.reviews || []
   const reviewPagination = reviewsData?.pagination
 
-  const handleSubscribe = (plan: MembershipPlan, branch: Branch) => {
+  const handleSubscribe = (plan: MembershipPlan, branch: Branch, option?: PricingOption) => {
     if (!isAuthenticated) {
       router.push(`/auth/login?from=/gyms/${id}`)
       return
     }
     setSelectedPlan(plan)
+    setSelectedOption(option ?? null)
     setSelectedBranch(branch)
     setShowSubscribeDialog(true)
   }
@@ -586,6 +588,7 @@ export default function GymDetailPage() {
         open={showSubscribeDialog}
         onOpenChange={setShowSubscribeDialog}
         plan={selectedPlan}
+        option={selectedOption}
         branch={selectedBranch}
         businessId={id}
       />

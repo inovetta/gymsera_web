@@ -1,0 +1,57 @@
+'use client'
+
+import { Calendar, Info } from 'lucide-react'
+import { Quote, formatAmount, visibleQuoteLines } from '@/lib/pricing'
+import { formatCalendarDate } from '@/lib/utils'
+
+/**
+ * NEW-432: the server's quote, printed. Lines, total, labels and dates are shown exactly as sent; the
+ * browser adds nothing up. `taxLine: null` draws no tax row.
+ */
+export function QuoteBreakdown({ quote, currency, title }: { quote: Quote; currency?: string; title?: string }) {
+  const cur = quote.currency || currency
+  const lines = visibleQuoteLines(quote)
+  return (
+    <div className="space-y-3" data-testid="quote-breakdown">
+      {title && <p className="text-sm font-semibold">{title}</p>}
+      <div className="bg-muted rounded-xl p-4 space-y-2">
+        {quote.durationLabel && (
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">Duration</span>
+            <span className="font-medium" data-testid="quote-duration">{quote.durationLabel}</span>
+          </div>
+        )}
+        {lines.map((line, i) => (
+          <div key={`${line.type}-${i}`} className="flex justify-between gap-3 text-sm" data-testid={`quote-line-${line.type}`}>
+            <span className="text-muted-foreground">{line.description}</span>
+            <span className="font-medium shrink-0">{formatAmount(line.amount, cur)}</span>
+          </div>
+        ))}
+        <div className="flex justify-between border-t pt-2 text-sm font-bold">
+          <span>Total</span>
+          <span data-testid="quote-total">{formatAmount(quote.total, cur)}</span>
+        </div>
+        {quote.effectiveMonthly !== null && quote.effectiveMonthly !== undefined && quote.effectiveMonthly !== '' && (
+          <p className="text-xs text-muted-foreground" data-testid="quote-effective-monthly">
+            That is {formatAmount(quote.effectiveMonthly, cur)} a month.
+          </p>
+        )}
+        {quote.period && (
+          <div className="flex justify-between text-sm" data-testid="quote-period">
+            <span className="text-muted-foreground">Period</span>
+            <span className="font-medium flex items-center gap-1">
+              <Calendar className="h-3.5 w-3.5" />
+              {formatCalendarDate(quote.period.startDate)} – {formatCalendarDate(quote.period.endDate)}
+            </span>
+          </div>
+        )}
+      </div>
+      {quote.joiningFeeIncluded && (
+        <p className="flex items-start gap-2 text-xs text-muted-foreground" data-testid="quote-joining-fee-note">
+          <Info className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+          This includes the one-time joining fee. You are not charged it again when you renew.
+        </p>
+      )}
+    </div>
+  )
+}

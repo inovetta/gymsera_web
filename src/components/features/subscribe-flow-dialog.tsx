@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Calendar, Clock, Info, Landmark, Lock, MapPin, Upload } from 'lucide-react'
+import { AlertTriangle, Clock, Info, Landmark, Lock, MapPin, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -12,9 +12,10 @@ import { ErrorState } from '@/components/features/error-state'
 import { discoveryApi, HostPaymentDetails } from '@/lib/api/discovery'
 import { subscriptionsApi } from '@/lib/api/subscriptions'
 import { meApi } from '@/lib/api/me'
-import { resolveApiError } from '@/lib/api/error-copy'
-import { MembershipPlan } from '@/types'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { ERROR_COPY_FALLBACK, resolveApiError } from '@/lib/api/error-copy'
+import { MembershipPlan, PricingOption } from '@/types'
+import { formatCurrency } from '@/lib/utils'
+import { QuoteBreakdown } from '@/components/features/quote-breakdown'
 
 /**
  * Phase 7 P9c (B): the website books a plan the way the app does
@@ -47,15 +48,20 @@ const hasBankAccount = (d: HostPaymentDetails | null | undefined) => !!d && (pre
 
 type Step = 'review' | 'payment' | 'done'
 
+/** NEW-432: the server refused the price the member was looking at. The review gets a fresh quote and asks again. */
+const QUOTE_CHANGED_CODES = ['stale_quote', 'quote_amount_mismatch', 'quote_already_used']
+
 interface SubscribeFlowDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   plan: MembershipPlan | null
+  /** The pricing option picked on the plan card; none for a plan without options (bought as before). */
+  option?: PricingOption | null
   branch: { id: string; branchName: string; address?: string | null } | null
   businessId: string
 }
 
-export function SubscribeFlowDialog({ open, onOpenChange, plan, branch, businessId }: SubscribeFlowDialogProps) {
+export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, branch, businessId }: SubscribeFlowDialogProps) {
   const router = useRouter()
   const fileInput = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState<Step>('review')
@@ -65,6 +71,8 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, branch, business
   const [proofError, setProofError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [sentWithProof, setSentWithProof] = useState(false)
+  // Set when the server says the quote no longer matches: the new total must be confirmed again.
+  const [priceChanged, setPriceChanged] = useState(false)
 
   // A new plan or a reopened dialog starts again at the review.
   useEffect(() => {
@@ -75,7 +83,26 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, branch, business
     setProof(null)
     setProofError(null)
     setFormError(null)
-  }, [open, plan?.id, branch?.id])
+    setPriceChanged(false)
+  }, [open, plan?.id, option?.id, branch?.id])
+
+  // The server prices the booking. The quote is read fresh each time the review opens (never cached).
+  const quoteQuery = useQuery({
+    queryKey: ['subscription-quote', plan?.id, option?.id ?? null, branch?.id],
+    queryFn: () =>
+      subscriptionsApi.getQuote({
+        planId: plan!.id,
+        businessId,
+        branchId: branch!.id,
+        ...(option ? { pricingOptionId: option.id, membershipType: option.membershipType || 'INDIVIDUAL' } : {}),
+      }),
+    enabled: open && step === 'review' && !!plan && !!branch,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const quote = quoteQuery.data
 
   const details = useQuery({
     queryKey: ['business-payment-details', businessId],
@@ -92,11 +119,19 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, branch, business
   const requestOnly = detailsReady && !bank && wallets.length === 0
 
   const book = useMutation({
-    mutationFn: () => subscriptionsApi.createSubscription({ planId: plan!.id, businessId, branchId: branch!.id }),
+    mutationFn: () =>
+      subscriptionsApi.createSubscription({
+        planId: plan!.id,
+        businessId,
+        branchId: branch!.id,
+        ...(option ? { pricingOptionId: option.id, membershipType: option.membershipType || 'INDIVIDUAL' } : {}),
+        ...(quote?.quoteId ? { quoteId: quote.quoteId } : {}),
+      }),
     onSuccess: (res) => {
       const amount = Number(res.data.payment?.amount ?? 0)
       setBooking({ subscriptionId: res.data.subscription.id, amount, currency: res.data.payment?.currency })
       setFormError(null)
+      setPriceChanged(false)
       // A free plan needs no payment (the app skips the payment request too).
       if (amount === 0) {
         setSentWithProof(false)
@@ -105,7 +140,17 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, branch, business
         setStep('payment')
       }
     },
-    onError: (err) => setFormError(resolveApiError(err).message),
+    onError: (err) => {
+      const e = resolveApiError(err)
+      if (e.code && QUOTE_CHANGED_CODES.includes(e.code)) {
+        // A re-quote, not a retry of the old one: the member sees the new total and confirms it.
+        setPriceChanged(true)
+        setFormError(null)
+        quoteQuery.refetch()
+        return
+      }
+      setFormError(e.message)
+    },
   })
 
   const pay = useMutation({
@@ -185,17 +230,20 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, branch, business
             </div>
             <div className="bg-muted rounded-xl p-4 space-y-3">
               <Row label="Plan" value={plan.name} />
-              <Row label="Duration" value={`${plan.durationValue} ${plan.durationType.toLowerCase()}`} />
-              <Row label="Price" value={formatCurrency(Number(plan.price), plan.currency)} />
-              {Number(plan.joiningFee) > 0 && <Row label="Joining Fee" value={formatCurrency(Number(plan.joiningFee), plan.currency)} />}
-              {Number((plan as { securityFee?: number }).securityFee) > 0 && (
-                <Row label="Security Fee" value={formatCurrency(Number((plan as { securityFee?: number }).securityFee), plan.currency)} />
-              )}
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Start Date</span>
-                <span className="font-medium flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{formatDate(new Date())}</span>
-              </div>
             </div>
+            {priceChanged && quote && !quoteQuery.isFetching && (
+              <p role="alert" className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm" data-testid="price-changed-notice">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                {ERROR_COPY_FALLBACK.stale_quote.en}
+              </p>
+            )}
+            {quoteQuery.isLoading || (quoteQuery.isFetching && !quote) ? (
+              <Skeleton className="h-32 rounded-xl" aria-label="Getting the price…" />
+            ) : quoteQuery.isError ? (
+              <ErrorState error={quoteQuery.error} what="the price" onRetry={() => quoteQuery.refetch()} compact />
+            ) : quote ? (
+              <QuoteBreakdown quote={quote} currency={plan.currency} />
+            ) : null}
             <p className="text-xs text-muted-foreground">Next you see the gym&apos;s payment details. Your plan starts when the host confirms your payment.</p>
           </div>
         )}
@@ -282,7 +330,13 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, branch, business
           {step === 'review' && (
             <>
               <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button loading={book.isPending} onClick={() => book.mutate()}>Continue to payment</Button>
+              <Button
+                loading={book.isPending || (priceChanged && quoteQuery.isFetching)}
+                disabled={!quote || quoteQuery.isFetching}
+                onClick={() => book.mutate()}
+              >
+                {priceChanged ? 'Confirm new price' : 'Continue to payment'}
+              </Button>
             </>
           )}
           {step === 'payment' && (
