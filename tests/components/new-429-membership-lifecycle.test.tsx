@@ -24,7 +24,7 @@ const base = {
   totalDays: 30, usedDays: 10, remainingDays: 20, frozenDays: 0,
   canWithdraw: false, canBuyAgain: true, buyAgainBlockedReason: null, currentPrice: '3000.00', priceChanged: false,
   reminder: null,
-  freeze: { allowed: true, allowanceDays: 14, usedDays: 0, remainingDays: 14, pendingRequest: null, activeFreeze: null, canRequest: true, blockedReason: null },
+  freeze: { allowed: true, allowanceDays: 14, usedDays: 0, remainingDays: 14, minStartDate: '2026-12-15', maxStartDate: '2027-01-14', pendingRequest: null, activeFreeze: null, canRequest: true, blockedReason: null },
   refund: { eligible: true, deadline: null, deadlineDate: '2026-12-17', amountPreview: '2000.00', blockedReason: null },
 }
 
@@ -169,6 +169,23 @@ describe('card: actions call the contract', () => {
     expect(spy.mock.calls[0].slice(0, 2)).toEqual(['s1', { startDate: '2026-12-20', days: 5, reason: 'Travelling' }])
   })
 
+  it('the freeze date input is bounded by the server minStartDate and maxStartDate', () => {
+    mount(base)
+    fireEvent.click(button(/request freeze/i)!)
+    const input = screen.getByLabelText('Start date')
+    expect(input).toHaveAttribute('min', '2026-12-15')
+    expect(input).toHaveAttribute('max', '2027-01-14')
+    expect(screen.getByText('Between Dec 15, 2026 and Jan 14, 2027.')).toBeInTheDocument()
+  })
+
+  it('without minStartDate / maxStartDate the input has no bounds of its own (the server still checks)', () => {
+    mount({ ...base, freeze: { ...base.freeze, minStartDate: undefined, maxStartDate: null } })
+    fireEvent.click(button(/request freeze/i)!)
+    const input = screen.getByLabelText('Start date')
+    expect(input).not.toHaveAttribute('min')
+    expect(input).not.toHaveAttribute('max')
+  })
+
   it('Set Reminder saves 1, 3 or 7 days and can remove it', async () => {
     const set = vi.spyOn(subscriptionsApi, 'setReminder').mockResolvedValue({ success: true, message: 'ok', data: { reminder: null } } as never)
     const remove = vi.spyOn(subscriptionsApi, 'removeReminder').mockResolvedValue({ success: true, message: 'ok', data: { reminder: null } } as never)
@@ -203,13 +220,35 @@ describe('card: actions call the contract', () => {
 })
 
 describe('API client and error copy', () => {
+  it('freeze_allowance_exceeded shows the server message, or builds it from details.remainingDays', () => {
+    const withMessage = { response: { data: { error: { code: 'freeze_allowance_exceeded', message: 'Freeze days exceed the 5-day remaining allowance', details: { remainingDays: 5 } } } } }
+    expect(resolveApiError(withMessage).message).toBe('Freeze days exceed the 5-day remaining allowance')
+    const detailsOnly = { response: { data: { error: { code: 'freeze_allowance_exceeded', details: { remainingDays: 3 } } } } }
+    expect(resolveApiError(detailsOnly).message).toBe('Freeze days exceed the 3-day remaining allowance')
+    const neither = { response: { data: { error: { code: 'freeze_allowance_exceeded' } } } }
+    expect(resolveApiError(neither).message).toMatch(/more than your plan still allows/)
+  })
+
+  it('a refused freeze request shows the remaining days in the toast', async () => {
+    vi.spyOn(subscriptionsApi, 'requestFreeze').mockRejectedValue({ response: { status: 422, data: { error: { code: 'freeze_allowance_exceeded', message: 'Freeze days exceed the 14-day remaining allowance', details: { remainingDays: 14 } } } } })
+    mount(base)
+    fireEvent.click(button(/request freeze/i)!)
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-20' } })
+    fireEvent.change(screen.getByLabelText('Number of days'), { target: { value: '20' } })
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Travel' } })
+    fireEvent.click(screen.getByRole('button', { name: /send request/i }))
+    await waitFor(() =>
+      expect(toastSpy).toHaveBeenCalledWith(expect.objectContaining({ description: 'Freeze days exceed the 14-day remaining allowance' })),
+    )
+  })
+
   it('the API client has no member cancel; the only /cancel call is the pending-request withdrawal', () => {
     expect('cancelSubscription' in subscriptionsApi).toBe(false)
     expect('freezeSubscription' in subscriptionsApi).toBe(false)
   })
 
   it.each([
-    'member_cancel_not_allowed', 'freeze_not_allowed', 'freeze_allowance_exceeded', 'freeze_start_out_of_range',
+    'member_cancel_not_allowed', 'freeze_not_allowed', 'reminder_not_available', 'freeze_start_out_of_range',
     'freeze_notice_window_exceeded', 'invalid_freeze_dates', 'freeze_request_exists', 'freeze_membership_not_active',
     'freeze_request_decided', 'invalid_reminder_days', 'refund_window_closed', 'refund_after_freeze',
     'refund_membership_expired', 'refund_already_requested', 'refund_membership_not_active', 'idempotency_key_reused',

@@ -313,9 +313,16 @@ function SubscriptionActionsInner({ subscription, subscriptionId }: Subscription
                 id="freeze-start"
                 type="date"
                 value={freezeStart}
+                min={isDateOnly(freeze?.minStartDate) ? freeze?.minStartDate ?? undefined : undefined}
+                max={isDateOnly(freeze?.maxStartDate) ? freeze?.maxStartDate ?? undefined : undefined}
                 onChange={(e) => setFreezeStart(e.target.value)}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               />
+              {isDateOnly(freeze?.minStartDate) && isDateOnly(freeze?.maxStartDate) && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Between {formatCalendarDate(freeze?.minStartDate)} and {formatCalendarDate(freeze?.maxStartDate)}.
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="freeze-days" className="mb-2 block">Number of days</Label>

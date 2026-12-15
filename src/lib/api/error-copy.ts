@@ -258,7 +258,7 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
     action: 'retry',
   },
   freeze_allowance_used: {
-    en: 'You have used all of your freeze days on this plan.',
+    en: 'You have used all freeze days allowed by this plan.',
     ur: 'آپ اس پلان کے تمام فریز دن استعمال کر چکے ہیں۔',
     ar: 'لقد استخدمت جميع أيام التجميد في هذه الخطة.',
     action: 'none',
@@ -270,9 +270,15 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
     action: 'none',
   },
   membership_not_active: {
-    en: 'Only an active membership can be frozen.',
+    en: 'Only an active membership can request a freeze.',
     ur: 'صرف فعال رکنیت کو فریز کیا جا سکتا ہے۔',
     ar: 'لا يمكن تجميد إلا العضوية النشطة.',
+    action: 'none',
+  },
+  reminder_not_available: {
+    en: 'Reminders are available only for active or frozen memberships with an end date in the future.',
+    ur: 'یاد دہانی صرف فعال یا فریز شدہ رکنیت کے لیے دستیاب ہے جس کی اختتامی تاریخ مستقبل میں ہو۔',
+    ar: 'التذكيرات متاحة فقط للعضويات النشطة أو المجمّدة التي ينتهي تاريخها في المستقبل.',
     action: 'none',
   },
   validation_error: {
@@ -432,6 +438,16 @@ export function resolveApiError(error: unknown, locale: 'en' | 'ur' | 'ar' = 'en
           requestId,
         }
       }
+    }
+
+    // The server's own sentence carries a number the table cannot (NEW-429: the remaining freeze days).
+    if (code === 'freeze_allowance_exceeded') {
+      const remaining = (data?.error?.details as { remainingDays?: unknown } | undefined)?.remainingDays
+      const serverMessage = data?.error?.message || data?.message
+      const message =
+        serverMessage ||
+        (typeof remaining === 'number' ? `Freeze days exceed the ${remaining}-day remaining allowance` : null)
+      if (message) return { code, message, action: 'retry', requestId }
     }
 
     const entry = ERROR_COPY_FALLBACK[code]

@@ -151,6 +151,9 @@ export interface FreezeLifecycle {
   allowanceDays?: number
   usedDays?: number
   remainingDays?: number
+  /** Branch-local calendar days (YYYY-MM-DD): the earliest and latest start the server accepts. */
+  minStartDate?: string | null
+  maxStartDate?: string | null
   pendingRequest?: { id: string; startDate: string; days?: number; status?: string } | null
   activeFreeze?: { id: string; startDate: string; endDate?: string | null } | null
   canRequest?: boolean
