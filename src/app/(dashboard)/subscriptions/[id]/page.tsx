@@ -9,13 +9,14 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Separator } from '@/components/ui/separator'
+import { SubscriptionActions, SubscriptionLifecycleNotes, SubscriptionProgress } from '@/components/features/subscription-lifecycle'
 import { QRCodeDisplay } from '@/components/features/qr-code-display'
 import { EmptyState } from '@/components/features/empty-state'
 import { ErrorState, statusOf } from '@/components/features/error-state'
 import { meApi } from '@/lib/api/me'
 import { subscriptionsApi } from '@/lib/api/subscriptions'
 import { useToast } from '@/hooks/use-toast'
-import { formatDate, formatDuration, formatCurrency } from '@/lib/utils'
+import { formatDate, formatCalendarDate, formatDuration, formatCurrency } from '@/lib/utils'
 import { useAuth } from '@/hooks/use-auth'
 
 const statusVariantMap: Record<string, 'success' | 'warning' | 'secondary' | 'destructive'> = {
@@ -59,16 +60,6 @@ export default function SubscriptionDetailPage() {
     queryKey: ['subscription-attendance', id],
     queryFn: () => meApi.getAttendanceLogs(id),
     enabled: !!id,
-  })
-
-  const cancelMutation = useMutation({
-    mutationFn: () => subscriptionsApi.cancelSubscription(id),
-    onSuccess: () => {
-      toast({ title: 'Subscription cancelled', variant: 'success' })
-      queryClient.invalidateQueries({ queryKey: ['my-subscription-detail', id] })
-      queryClient.invalidateQueries({ queryKey: ['my-subscriptions'] })
-    },
-    onError: () => toast({ title: 'Failed to cancel', variant: 'destructive' }),
   })
 
   const uploadProofMutation = useMutation({
@@ -117,7 +108,6 @@ export default function SubscriptionDetailPage() {
   const branch = sub.branch
   const isActive = sub.status === 'ACTIVE'
   const isPending = sub.status === 'PENDING'
-  const daysLeft = Math.max(0, Math.ceil((new Date(sub.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
   const paymentPending = payment?.status === 'PENDING'
   const proofUploaded = !!payment?.proofUrl
 
@@ -200,13 +190,13 @@ export default function SubscriptionDetailPage() {
                   ...(isPending
                     ? [{ label: 'Dates', value: 'Starts when the host approves' }]
                     : [
-                        { label: 'Start Date', value: formatDate(sub.startDate) },
-                        { label: 'End Date', value: formatDate(sub.endDate) },
+                        { label: 'Start Date', value: formatCalendarDate(sub.startDate) },
+                        { label: 'Expires on', value: formatCalendarDate(sub.endDate) },
                       ]),
                   ...((sub as any).pendingChangeEffectiveDate && ((sub as any).pendingPlanId || (sub as any).pendingPlan)
                     ? [{ label: 'Scheduled change', value: `Your plan changes on ${formatDate((sub as any).pendingChangeEffectiveDate)}` }]
                     : []),
-                  ...(isActive ? [{ label: 'Days Left', value: `${daysLeft} days` }] : []),
+                  ...(isActive && sub.remainingDays !== undefined ? [{ label: 'Days Left', value: `${sub.remainingDays} days` }] : []),
                   ...(plan ? [{ label: 'Duration', value: formatDuration(plan.durationType, plan.durationValue) }] : []),
                   ...(sub.remainingVisits !== undefined ? [{ label: 'Visits Left', value: String(sub.remainingVisits) }] : []),
                   ...(plan ? [{ label: 'Price', value: formatCurrency(plan.price) }] : []),
@@ -220,23 +210,17 @@ export default function SubscriptionDetailPage() {
 
               {sub.freezeFrom && sub.freezeTo && (
                 <div className="mt-4 bg-warning/10 text-warning text-sm rounded-lg p-3">
-                  Frozen from {formatDate(sub.freezeFrom)} to {formatDate(sub.freezeTo)}
+                  Frozen from {formatCalendarDate(sub.freezeFrom)} to {formatCalendarDate(sub.freezeTo)}
                 </div>
               )}
 
-              {isActive && (
-                <div className="flex gap-2 mt-4 pt-4 border-t">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => cancelMutation.mutate()}
-                    loading={cancelMutation.isPending}
-                  >
-                    Cancel Subscription
-                  </Button>
+              <div className="mt-4 space-y-3">
+                {!isPending && <SubscriptionProgress subscription={sub} />}
+                <SubscriptionLifecycleNotes subscription={sub} />
+                <div className="pt-3 border-t">
+                  <SubscriptionActions subscription={sub} subscriptionId={id} />
                 </div>
-              )}
+              </div>
             </CardContent>
           </Card>
 

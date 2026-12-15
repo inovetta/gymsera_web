@@ -145,7 +145,50 @@ export interface MembershipPlan {
   features?: string[]
 }
 
-export interface MemberSubscription {
+/** NEW-429 lifecycle fields. The server computes every one in the branch timezone; all are optional so an older API response still renders. */
+export interface FreezeLifecycle {
+  allowed?: boolean
+  allowanceDays?: number
+  usedDays?: number
+  remainingDays?: number
+  /** Branch-local calendar days (YYYY-MM-DD): the earliest and latest start the server accepts. */
+  minStartDate?: string | null
+  maxStartDate?: string | null
+  pendingRequest?: { id: string; startDate: string; days?: number; status?: string } | null
+  activeFreeze?: { id: string; startDate: string; endDate?: string | null } | null
+  canRequest?: boolean
+  blockedReason?: string | null
+}
+
+export interface RefundLifecycle {
+  eligible?: boolean
+  deadline?: string | null
+  deadlineDate?: string | null
+  amountPreview?: string | null
+  blockedReason?: string | null
+}
+
+export interface ReminderLifecycle {
+  daysBefore: 1 | 3 | 7
+  remindAt?: string | null
+}
+
+export interface MemberSubscriptionLifecycle {
+  totalDays?: number
+  usedDays?: number
+  remainingDays?: number
+  frozenDays?: number
+  canWithdraw?: boolean
+  canBuyAgain?: boolean
+  buyAgainBlockedReason?: 'first_payment_pending' | 'renewal_pending' | 'plan_inactive' | string | null
+  currentPrice?: string | null
+  priceChanged?: boolean
+  reminder?: ReminderLifecycle | null
+  freeze?: FreezeLifecycle | null
+  refund?: RefundLifecycle | null
+}
+
+export interface MemberSubscription extends MemberSubscriptionLifecycle {
   id: string
   userId: string
   branchId: string

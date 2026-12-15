@@ -124,6 +124,163 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
     ar: 'لديك بالفعل اشتراك نشط على منصة أخرى. يرجى إدارة اشتراكك الحالي قبل التبديل.',
     action: 'contact_owner',
   },
+  // NEW-429 (traveller membership lifecycle): the API's own sentences, see gymsera_be docs/changes/NEW-429.md.
+  member_cancel_not_allowed: {
+    en: 'Cancellation is no longer available. Ask for a refund if you are eligible, or contact the gym.',
+    ur: 'منسوخی اب دستیاب نہیں۔ اگر آپ اہل ہیں تو ریفنڈ کی درخواست کریں، ورنہ جم سے رابطہ کریں۔',
+    ar: 'لم يعد الإلغاء متاحاً. اطلب استرداداً إن كنت مؤهلاً، أو تواصل مع النادي.',
+    action: 'none',
+  },
+  freeze_not_allowed: {
+    en: 'This plan does not allow freezing.',
+    ur: 'اس پلان میں فریز کی اجازت نہیں ہے۔',
+    ar: 'لا تسمح هذه الخطة بالتجميد.',
+    action: 'none',
+  },
+  freeze_allowance_exceeded: {
+    en: 'Those freeze days are more than your plan still allows. Choose fewer days.',
+    ur: 'یہ فریز دن آپ کے پلان کی باقی اجازت سے زیادہ ہیں۔ کم دن منتخب کریں۔',
+    ar: 'أيام التجميد أكثر مما تسمح به خطتك. اختر أياماً أقل.',
+    action: 'retry',
+  },
+  freeze_start_out_of_range: {
+    en: 'A freeze must start today or later, and before your membership ends.',
+    ur: 'فریز آج یا اس کے بعد، اور رکنیت ختم ہونے سے پہلے شروع ہونا چاہیے۔',
+    ar: 'يجب أن يبدأ التجميد اليوم أو لاحقاً وقبل انتهاء عضويتك.',
+    action: 'retry',
+  },
+  freeze_notice_window_exceeded: {
+    en: 'A freeze can be requested no more than 30 days ahead.',
+    ur: 'فریز کی درخواست زیادہ سے زیادہ 30 دن پہلے دی جا سکتی ہے۔',
+    ar: 'يمكن طلب التجميد قبل 30 يوماً كحد أقصى.',
+    action: 'retry',
+  },
+  invalid_freeze_dates: {
+    en: 'The freeze end date must be after its start date.',
+    ur: 'فریز کی اختتامی تاریخ آغاز کے بعد ہونی چاہیے۔',
+    ar: 'يجب أن يكون تاريخ انتهاء التجميد بعد تاريخ البدء.',
+    action: 'retry',
+  },
+  freeze_request_exists: {
+    en: 'You already have a pending or approved freeze on this membership.',
+    ur: 'اس رکنیت پر پہلے سے زیر التوا یا منظور شدہ فریز موجود ہے۔',
+    ar: 'لديك بالفعل طلب تجميد معلق أو معتمد على هذه العضوية.',
+    action: 'none',
+  },
+  freeze_membership_not_active: {
+    en: 'Only an active membership can be frozen.',
+    ur: 'صرف فعال رکنیت کو فریز کیا جا سکتا ہے۔',
+    ar: 'لا يمكن تجميد إلا العضوية النشطة.',
+    action: 'none',
+  },
+  freeze_request_decided: {
+    en: 'The gym has already answered this freeze request. Refresh to see the result.',
+    ur: 'جم اس فریز درخواست پر فیصلہ کر چکا ہے۔ نتیجہ دیکھنے کے لیے صفحہ ریفریش کریں۔',
+    ar: 'قرر النادي بالفعل بشأن طلب التجميد. حدّث الصفحة لرؤية النتيجة.',
+    action: 'retry',
+  },
+  invalid_reminder_days: {
+    en: 'Choose a reminder of 1, 3 or 7 days before your membership ends.',
+    ur: 'رکنیت ختم ہونے سے 1، 3 یا 7 دن پہلے کی یاد دہانی منتخب کریں۔',
+    ar: 'اختر تذكيراً قبل انتهاء العضوية بيوم أو 3 أو 7 أيام.',
+    action: 'retry',
+  },
+  refund_window_closed: {
+    en: 'The refund period for this membership has ended.',
+    ur: 'اس رکنیت کے ریفنڈ کی مدت ختم ہو چکی ہے۔',
+    ar: 'انتهت فترة الاسترداد لهذه العضوية.',
+    action: 'none',
+  },
+  refund_after_freeze: {
+    en: 'A refund is not available after a freeze was approved.',
+    ur: 'فریز منظور ہونے کے بعد ریفنڈ دستیاب نہیں۔',
+    ar: 'الاسترداد غير متاح بعد الموافقة على التجميد.',
+    action: 'none',
+  },
+  refund_membership_expired: {
+    en: 'Expired memberships cannot be refunded.',
+    ur: 'ختم شدہ رکنیت کا ریفنڈ نہیں ہو سکتا۔',
+    ar: 'لا يمكن استرداد العضويات المنتهية.',
+    action: 'none',
+  },
+  refund_already_requested: {
+    en: 'This membership is already cancelled or a refund was already requested.',
+    ur: 'یہ رکنیت پہلے ہی منسوخ ہے یا ریفنڈ کی درخواست دی جا چکی ہے۔',
+    ar: 'هذه العضوية ملغاة بالفعل أو تم طلب استرداد لها.',
+    action: 'none',
+  },
+  refund_membership_not_active: {
+    en: 'Only an active or frozen membership can request a refund.',
+    ur: 'صرف فعال یا فریز شدہ رکنیت ریفنڈ مانگ سکتی ہے۔',
+    ar: 'لا يمكن طلب الاسترداد إلا لعضوية نشطة أو مجمّدة.',
+    action: 'none',
+  },
+  refunds_disabled: {
+    en: 'This gym does not give refunds.',
+    ur: 'یہ جم ریفنڈ نہیں دیتا۔',
+    ar: 'لا يقدّم هذا النادي استرداداً.',
+    action: 'none',
+  },
+  not_cancelled: {
+    en: 'Cancel the subscription first, then ask for a refund.',
+    ur: 'پہلے سبسکرپشن منسوخ کریں، پھر ریفنڈ مانگیں۔',
+    ar: 'ألغِ الاشتراك أولاً ثم اطلب الاسترداد.',
+    action: 'none',
+  },
+  no_refundable_payment: {
+    en: 'There is no completed payment on this membership to refund.',
+    ur: 'اس رکنیت پر ریفنڈ کے قابل کوئی مکمل ادائیگی نہیں ہے۔',
+    ar: 'لا توجد دفعة مكتملة قابلة للاسترداد على هذه العضوية.',
+    action: 'none',
+  },
+  already_refunded: {
+    en: 'The payment on this membership has already been refunded.',
+    ur: 'اس رکنیت کی ادائیگی پہلے ہی ریفنڈ ہو چکی ہے۔',
+    ar: 'تم استرداد الدفعة لهذه العضوية بالفعل.',
+    action: 'none',
+  },
+  invalid_refund_amount: {
+    en: 'The refund amount must be greater than zero.',
+    ur: 'ریفنڈ کی رقم صفر سے زیادہ ہونی چاہیے۔',
+    ar: 'يجب أن يكون مبلغ الاسترداد أكبر من صفر.',
+    action: 'none',
+  },
+  refund_exceeds_refundable: {
+    en: 'The refund is more than the amount that can still be refunded.',
+    ur: 'ریفنڈ اس رقم سے زیادہ ہے جو واپس کی جا سکتی ہے۔',
+    ar: 'الاسترداد أكبر من المبلغ القابل للاسترداد.',
+    action: 'none',
+  },
+  idempotency_key_reused: {
+    en: 'This request was already used for a different membership. Please try again.',
+    ur: 'یہ درخواست پہلے کسی اور رکنیت کے لیے استعمال ہو چکی ہے۔ دوبارہ کوشش کریں۔',
+    ar: 'تم استخدام هذا الطلب لعضوية أخرى. حاول مرة أخرى.',
+    action: 'retry',
+  },
+  freeze_allowance_used: {
+    en: 'You have used all freeze days allowed by this plan.',
+    ur: 'آپ اس پلان کے تمام فریز دن استعمال کر چکے ہیں۔',
+    ar: 'لقد استخدمت جميع أيام التجميد في هذه الخطة.',
+    action: 'none',
+  },
+  freeze_request_pending: {
+    en: 'Your freeze request is waiting for the gym to approve it.',
+    ur: 'آپ کی فریز درخواست جم کی منظوری کی منتظر ہے۔',
+    ar: 'طلب التجميد بانتظار موافقة النادي.',
+    action: 'none',
+  },
+  membership_not_active: {
+    en: 'Only an active membership can request a freeze.',
+    ur: 'صرف فعال رکنیت کو فریز کیا جا سکتا ہے۔',
+    ar: 'لا يمكن تجميد إلا العضوية النشطة.',
+    action: 'none',
+  },
+  reminder_not_available: {
+    en: 'Reminders are available only for active or frozen memberships with an end date in the future.',
+    ur: 'یاد دہانی صرف فعال یا فریز شدہ رکنیت کے لیے دستیاب ہے جس کی اختتامی تاریخ مستقبل میں ہو۔',
+    ar: 'التذكيرات متاحة فقط للعضويات النشطة أو المجمّدة التي ينتهي تاريخها في المستقبل.',
+    action: 'none',
+  },
   validation_error: {
     en: 'Some information you entered is invalid. Please review and correct it.',
     ur: 'درج کردہ معلومات درست نہیں ہے۔ براہ کرم جانچ پڑتال کریں۔',
@@ -281,6 +438,16 @@ export function resolveApiError(error: unknown, locale: 'en' | 'ur' | 'ar' = 'en
           requestId,
         }
       }
+    }
+
+    // The server's own sentence carries a number the table cannot (NEW-429: the remaining freeze days).
+    if (code === 'freeze_allowance_exceeded') {
+      const remaining = (data?.error?.details as { remainingDays?: unknown } | undefined)?.remainingDays
+      const serverMessage = data?.error?.message || data?.message
+      const message =
+        serverMessage ||
+        (typeof remaining === 'number' ? `Freeze days exceed the ${remaining}-day remaining allowance` : null)
+      if (message) return { code, message, action: 'retry', requestId }
     }
 
     const entry = ERROR_COPY_FALLBACK[code]

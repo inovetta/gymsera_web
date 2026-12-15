@@ -16,6 +16,18 @@ export function formatDate(date: string | Date, pattern = 'MMM dd, yyyy') {
   return format(d, pattern)
 }
 
+/**
+ * A calendar day the server computed in the branch timezone ("2026-12-17"). Formatted from its own
+ * parts, so the browser's timezone can never move it to the day before (new Date("2026-12-17") is
+ * UTC midnight). Anything that is not a plain date falls back to formatDate.
+ */
+export function formatCalendarDate(date: string | null | undefined, pattern = 'MMM dd, yyyy') {
+  if (!date) return '—'
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+  if (!m) return formatDate(date, pattern)
+  return format(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), pattern)
+}
+
 export function formatRelativeTime(date: string | Date) {
   const d = new Date(date)
   if (isNaN(d.getTime())) return '—'
