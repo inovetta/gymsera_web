@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { cn } from '@/lib/utils'
-import { formatAmount, fromPrice, purchasableOptions } from '@/lib/pricing'
+import { defaultOption, formatAmount, fromPrice, purchasableOptions } from '@/lib/pricing'
 
 interface PlanCardProps {
   plan: MembershipPlan
@@ -28,7 +28,8 @@ export function PlanCard({ plan, onSubscribe, highlighted = false }: PlanCardPro
   // NEW-432: one card per plan; the durations are chips and every number on them is the server's.
   const options = purchasableOptions(plan)
   const [pickedId, setPickedId] = useState<string | null>(null)
-  const picked = options.find((o) => o.id === pickedId) ?? null
+  // The shortest monthly option is chosen to begin with, so the price shows at once.
+  const picked = options.find((o) => o.id === pickedId) ?? defaultOption(options)
   const currency = plan.currency
 
   return (
@@ -61,20 +62,16 @@ export function PlanCard({ plan, onSubscribe, highlighted = false }: PlanCardPro
           {options.length > 0 ? (
             <>
               <div className="flex items-baseline gap-1">
-                {picked ? (
-                  <span className="text-3xl font-bold text-primary" data-testid="plan-price">{formatAmount(picked.price, picked.currency || currency)}</span>
-                ) : (
-                  <>
-                    <span className="text-sm text-muted-foreground">From</span>
-                    <span className="text-3xl font-bold text-primary" data-testid="plan-from-price">{formatAmount(fromPrice(plan), currency)}</span>
-                  </>
-                )}
+                <span className="text-3xl font-bold text-primary" data-testid="plan-price">{formatAmount(picked?.price, picked?.currency || currency)}</span>
                 {picked?.durationLabel && <span className="text-muted-foreground text-sm">/ {picked.durationLabel}</span>}
               </div>
               {picked && picked.effectiveMonthly !== null && picked.effectiveMonthly !== undefined && picked.effectiveMonthly !== '' && (
                 <p className="text-xs text-muted-foreground mt-1" data-testid="plan-effective-monthly">
                   {formatAmount(picked.effectiveMonthly, picked.currency || currency)} a month
                 </p>
+              )}
+              {plan.startingPrice != null && plan.startingPrice !== '' && (
+                <p className="text-xs text-muted-foreground mt-1" data-testid="plan-from-price">From {formatAmount(fromPrice(plan), currency)}</p>
               )}
               {plan.savings && (
                 <Badge variant="success" className="mt-2" data-testid="plan-savings">
@@ -87,11 +84,11 @@ export function PlanCard({ plan, onSubscribe, highlighted = false }: PlanCardPro
                     key={o.id}
                     type="button"
                     role="radio"
-                    aria-checked={o.id === pickedId}
+                    aria-checked={o.id === picked?.id}
                     onClick={() => setPickedId(o.id)}
                     className={cn(
                       'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                      o.id === pickedId ? 'border-primary bg-primary text-primary-foreground' : 'hover:border-primary/60'
+                      o.id === picked?.id ? 'border-primary bg-primary text-primary-foreground' : 'hover:border-primary/60'
                     )}
                   >
                     {o.durationLabel || o.label}
@@ -147,10 +144,9 @@ export function PlanCard({ plan, onSubscribe, highlighted = false }: PlanCardPro
         <Button
           className="w-full"
           variant={highlighted ? 'default' : 'outline'}
-          disabled={options.length > 0 && !picked}
-          onClick={() => onSubscribe?.(plan, picked ?? undefined)}
+                    onClick={() => onSubscribe?.(plan, picked ?? undefined)}
         >
-          {options.length > 0 && !picked ? 'Choose a duration' : plan.isTrial ? 'Start Free Trial' : 'Subscribe Now'}
+          {plan.isTrial ? 'Start Free Trial' : 'Subscribe Now'}
         </Button>
       </CardFooter>
     </Card>

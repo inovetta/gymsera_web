@@ -29,9 +29,9 @@ const plan = {
   startingPrice: '4000.00',
   savings: { amount: '600.00', percent: '5', comparisonLabel: 'against 3 monthly payments' },
   pricingOptions: [
-    opt({ id: 'o-1', durationLabel: '1 month', price: '4000.00', effectiveMonthly: '4000.00' }),
-    opt({ id: 'o-3', durationLabel: '3 months', price: '11400.00', effectiveMonthly: '3800.00', savings: { amount: '600.00', percent: '5', comparisonLabel: 'against 3 monthly payments' } }),
-    opt({ id: 'o-d', durationLabel: '1 day', price: '300.00', effectiveMonthly: null }),
+    opt({ id: 'o-1', durationUnit: 'MONTH', durationValue: 1, durationLabel: '1 month', price: '4000.00', effectiveMonthly: '4000.00' }),
+    opt({ id: 'o-3', durationUnit: 'MONTH', durationValue: 3, durationLabel: '3 months', price: '11400.00', effectiveMonthly: '3800.00', savings: { amount: '600.00', percent: '5', comparisonLabel: 'against 3 monthly payments' } }),
+    opt({ id: 'o-d', durationUnit: 'DAY', durationValue: 1, durationLabel: '1 day', price: '300.00', effectiveMonthly: null }),
     opt({ id: 'o-f', durationLabel: '3 months', membershipType: 'FAMILY', price: '40800.00' }),
     opt({ id: 'o-x', durationLabel: '9 months', price: '1.00', status: 'INACTIVE' }),
   ],
@@ -61,16 +61,34 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('plan card: one card per plan', () => {
-  it('shows the server "from" price, duration chips and savings; only active individual options are chips', () => {
-    wrap(<PlanCard plan={plan} onSubscribe={() => {}} />)
-    expect(screen.getByTestId('plan-from-price')).toHaveTextContent('4,000')
+  it('starts on the shortest active monthly option, with its price at once and the server "from" price beside it', () => {
+    const onSubscribe = vi.fn()
+    wrap(<PlanCard plan={plan} onSubscribe={onSubscribe} />)
+    expect(screen.getByTestId('plan-price')).toHaveTextContent('4,000')
+    expect(screen.getByTestId('plan-from-price')).toHaveTextContent('From')
     expect(screen.getByTestId('plan-savings')).toHaveTextContent('Save 5% against 3 monthly payments')
-    const chips = screen.getAllByRole('radio').map((c) => c.textContent)
-    expect(chips).toEqual(['1 month', '3 months· Save 5%', '1 day'])
-    expect(screen.getByRole('button', { name: 'Choose a duration' })).toBeDisabled()
+    expect(screen.getAllByRole('radio').map((c) => c.textContent)).toEqual(['1 month', '3 months· Save 5%', '1 day'])
+    expect(screen.getByRole('radio', { name: /^1 month/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByRole('button', { name: 'Choose a duration' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Subscribe Now' }))
+    expect(onSubscribe).toHaveBeenCalledWith(plan, plan.pricingOptions[0])
   })
 
-  it('picking a chip shows that option\'s own price and the server\'s monthly figure, and hands the option on', () => {
+  it('with no monthly option it starts on the first active option; a longer monthly one is not preferred over a shorter', () => {
+    const noMonthly = { ...plan, pricingOptions: [opt({ id: 'd', durationUnit: 'DAY', durationValue: 1, durationLabel: '1 day', price: '300.00' }), opt({ id: 'y', durationUnit: 'YEAR', durationValue: 1, durationLabel: '1 year', price: '40000.00' })] }
+    const { unmount } = wrap(<PlanCard plan={noMonthly} onSubscribe={() => {}} />)
+    expect(screen.getByTestId('plan-price')).toHaveTextContent('300')
+    unmount()
+    const months = { ...plan, pricingOptions: [
+      opt({ id: 'm6', durationUnit: 'MONTH', durationValue: 6, durationLabel: '6 months', price: '21600.00' }),
+      opt({ id: 'm3', durationUnit: 'MONTH', durationValue: 3, durationLabel: '3 months', price: '11400.00' }),
+      opt({ id: 'd', durationUnit: 'DAY', durationValue: 1, durationLabel: '1 day', price: '300.00' }),
+    ] }
+    wrap(<PlanCard plan={months} onSubscribe={() => {}} />)
+    expect(screen.getByTestId('plan-price')).toHaveTextContent('11,400')
+  })
+
+  it('picking another chip shows that option\'s own price and the server\'s monthly figure, and hands the option on', () => {
     const onSubscribe = vi.fn()
     wrap(<PlanCard plan={plan} onSubscribe={onSubscribe} />)
     fireEvent.click(screen.getByRole('radio', { name: /3 months/ }))

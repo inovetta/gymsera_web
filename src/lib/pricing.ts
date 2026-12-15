@@ -116,3 +116,13 @@ export function purchasableOptions(plan: MembershipPlan): PricingOption[] {
 export function fromPrice(plan: MembershipPlan): MoneyValue {
   return plan.startingPrice ?? plan.price
 }
+
+/**
+ * The option a card starts on: the shortest active monthly option, else the first active option.
+ * It only compares the server's `durationValue`; no price is read or computed.
+ */
+export function defaultOption(options: PricingOption[]): PricingOption | null {
+  const monthly = options.filter((o) => o.durationUnit === 'MONTH' && Number.isFinite(Number(o.durationValue)))
+  if (monthly.length > 0) return monthly.reduce((a, b) => (Number(b.durationValue) < Number(a.durationValue) ? b : a))
+  return options[0] ?? null
+}
