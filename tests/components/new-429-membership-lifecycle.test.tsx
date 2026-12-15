@@ -84,7 +84,7 @@ describe('card: states from the server flags', () => {
   it('freeze allowance used up: no button, and the reason is shown', () => {
     mount({ ...base, freeze: { ...base.freeze, canRequest: false, blockedReason: 'freeze_allowance_used' } })
     expect(button(/request freeze/i)).not.toBeInTheDocument()
-    expect(screen.getByText('You have used all of your freeze days on this plan.')).toBeInTheDocument()
+    expect(screen.getByText('You have used all freeze days allowed by this plan.')).toBeInTheDocument()
   })
 
   it('a pending freeze request shows its dates and can be withdrawn', async () => {
