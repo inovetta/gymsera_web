@@ -102,13 +102,21 @@ export const discoveryApi = {
     return (data?.data?.paymentDetails as HostPaymentDetails | null | undefined) ?? null
   },
 
-  /** GET /discovery/businesses/:businessId → `{ business, membershipPlans }`, branches inside the business. */
-  getBusiness: async (businessId: string): Promise<ApiResponse<GymListing & { branches: Branch[]; membershipPlans: MembershipPlan[] }>> => {
+  /**
+   * GET /discovery/businesses/:businessId → `{ business, membershipPlans, profileGenderMissing? }`, branches inside the business.
+   * `profileGenderMissing` is true only for a signed-in visitor whose profile has no gender (the server then lists Everyone plans only).
+   */
+  getBusiness: async (businessId: string): Promise<ApiResponse<GymListing & { branches: Branch[]; membershipPlans: MembershipPlan[]; profileGenderMissing?: boolean }>> => {
     const { data } = await apiClient.get(`/discovery/businesses/${businessId}`)
     if (data?.data?.business) {
       const branches = data.data.business.branches ?? []
       const membershipPlans = data.data.membershipPlans ?? []
-      data.data = { ...normalizeGym(data.data.business), branches, membershipPlans }
+      data.data = {
+        ...normalizeGym(data.data.business),
+        branches,
+        membershipPlans,
+        ...(data.data.profileGenderMissing === true ? { profileGenderMissing: true } : {}),
+      }
     }
     return data
   },
