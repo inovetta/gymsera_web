@@ -389,11 +389,50 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
     action: 'retry',
   },
   // NEW-432 (gymsera_be docs/changes/NEW-432.md §3): the English is the server's own sentence.
+  // NEW-435: stale_quote also means a referral on the quote is no longer valid. ur and ar NEED NATIVE-SPEAKER REVIEW.
   stale_quote: {
     en: 'This quote expired or no longer matches the current membership price. Request a new quote.',
     ur: 'یہ کوٹ ختم ہو چکا ہے یا موجودہ رکنیت کی قیمت سے مطابقت نہیں رکھتا۔ نیا کوٹ حاصل کریں۔',
     ar: 'انتهت صلاحية هذا العرض أو لم يعد يطابق سعر العضوية الحالي. اطلب عرضًا جديدًا.',
     action: 'retry',
+  },
+  // NEW-435 referral (gymsera_be docs/changes/NEW-435.md §5). Generic on purpose: no copy says whether an account,
+  // a contact or a membership history exists. NEEDS NATIVE-SPEAKER REVIEW for ur and ar (machine-drafted).
+  referral_invitation_unavailable: {
+    en: 'This referral offer is not available. You can still join at the standard price.',
+    ur: 'یہ ریفرل آفر دستیاب نہیں ہے۔ آپ معمول کی قیمت پر پھر بھی شامل ہو سکتے ہیں۔',
+    ar: 'عرض الإحالة هذا غير متاح. لا يزال بإمكانك الانضمام بالسعر العادي.',
+    action: 'none',
+  },
+  referral_limit_reached: {
+    en: 'This referral offer is no longer available. You can still join at the standard price.',
+    ur: 'یہ ریفرل آفر اب دستیاب نہیں ہے۔ آپ معمول کی قیمت پر پھر بھی شامل ہو سکتے ہیں۔',
+    ar: 'عرض الإحالة هذا لم يعد متاحًا. لا يزال بإمكانك الانضمام بالسعر العادي.',
+    action: 'none',
+  },
+  referral_partner_inactive: {
+    en: 'This referral offer is not available right now. You can still join at the standard price.',
+    ur: 'یہ ریفرل آفر اس وقت دستیاب نہیں ہے۔ آپ معمول کی قیمت پر پھر بھی شامل ہو سکتے ہیں۔',
+    ar: 'عرض الإحالة هذا غير متاح حاليًا. لا يزال بإمكانك الانضمام بالسعر العادي.',
+    action: 'none',
+  },
+  referral_programme_disabled: {
+    en: 'Referral offers are not available at this gym right now. You can still join at the standard price.',
+    ur: 'اس جم میں ابھی ریفرل آفرز دستیاب نہیں ہیں۔ آپ معمول کی قیمت پر پھر بھی شامل ہو سکتے ہیں۔',
+    ar: 'عروض الإحالة غير متاحة في هذا النادي حاليًا. لا يزال بإمكانك الانضمام بالسعر العادي.',
+    action: 'none',
+  },
+  referral_member_ineligible: {
+    en: 'This referral offer cannot be used for this purchase. You can still join at the standard price.',
+    ur: 'یہ ریفرل آفر اس خریداری کے لیے استعمال نہیں ہو سکتی۔ آپ معمول کی قیمت پر پھر بھی شامل ہو سکتے ہیں۔',
+    ar: 'لا يمكن استخدام عرض الإحالة هذا لهذه العملية. لا يزال بإمكانك الانضمام بالسعر العادي.',
+    action: 'none',
+  },
+  referral_option_ineligible: {
+    en: 'This referral offer does not apply to the selected plan option. You can still join at the standard price.',
+    ur: 'یہ ریفرل آفر منتخب پلان آپشن پر لاگو نہیں ہوتی۔ آپ معمول کی قیمت پر پھر بھی شامل ہو سکتے ہیں۔',
+    ar: 'عرض الإحالة هذا لا ينطبق على خيار الخطة المحدد. لا يزال بإمكانك الانضمام بالسعر العادي.',
+    action: 'none',
   },
   quote_amount_mismatch: {
     en: 'Payment amount does not match the quoted amount.',
