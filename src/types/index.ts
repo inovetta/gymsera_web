@@ -123,6 +123,34 @@ export interface Branch {
   area?: Area
 }
 
+/** NEW-432: the server's membership type. Only INDIVIDUAL is sold through the plan card; FAMILY has its own flow (Phase 4). */
+export type MembershipType = 'INDIVIDUAL' | 'FAMILY'
+
+/** NEW-432: one way to buy a plan. Every value is the server's; the browser never derives a price, label or saving. */
+export interface PricingOption {
+  id: string
+  label?: string
+  durationUnit?: 'DAY' | 'WEEK' | 'MONTH' | 'YEAR'
+  durationValue?: number
+  /** Server-generated, e.g. "3 months". */
+  durationLabel?: string
+  membershipType?: MembershipType | string
+  /** Two-decimal major units, as a string or a number. */
+  price: string | number
+  currency?: string
+  /** Null for options that are not month based. */
+  effectiveMonthly?: string | number | null
+  savings?: PlanSavings | null
+  status?: string
+  allowedActions?: Record<string, unknown>
+}
+
+export interface PlanSavings {
+  amount: string | number
+  percent: string | number
+  comparisonLabel?: string
+}
+
 export interface MembershipPlan {
   id: string
   businessId: string
@@ -143,6 +171,10 @@ export interface MembershipPlan {
   posterUrl?: string
   branch?: Branch
   features?: string[]
+  /** NEW-432, additive: an API without them keeps showing the plan's own single price. */
+  pricingOptions?: PricingOption[]
+  startingPrice?: string | number | null
+  savings?: PlanSavings | null
 }
 
 /** NEW-429 lifecycle fields. The server computes every one in the branch timezone; all are optional so an older API response still renders. */
@@ -183,6 +215,9 @@ export interface MemberSubscriptionLifecycle {
   buyAgainBlockedReason?: 'first_payment_pending' | 'renewal_pending' | 'plan_inactive' | string | null
   currentPrice?: string | null
   priceChanged?: boolean
+  /** NEW-432, when the server sends them: Buy Again keeps the same option and type. */
+  pricingOptionId?: string | null
+  membershipType?: MembershipType | string | null
   reminder?: ReminderLifecycle | null
   freeze?: FreezeLifecycle | null
   refund?: RefundLifecycle | null

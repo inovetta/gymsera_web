@@ -388,6 +388,43 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
     ar: 'استغرق الخادم وقتاً أطول من المتوقع لمعالجة طلبك. يرجى المحاولة مرة أخرى.',
     action: 'retry',
   },
+  // NEW-432 (gymsera_be docs/changes/NEW-432.md §3): the English is the server's own sentence.
+  stale_quote: {
+    en: 'This quote expired or no longer matches the current membership price. Request a new quote.',
+    ur: 'یہ کوٹ ختم ہو چکا ہے یا موجودہ رکنیت کی قیمت سے مطابقت نہیں رکھتا۔ نیا کوٹ حاصل کریں۔',
+    ar: 'انتهت صلاحية هذا العرض أو لم يعد يطابق سعر العضوية الحالي. اطلب عرضًا جديدًا.',
+    action: 'retry',
+  },
+  quote_amount_mismatch: {
+    en: 'Payment amount does not match the quoted amount.',
+    ur: 'ادائیگی کی رقم کوٹ کی گئی رقم سے مطابقت نہیں رکھتی۔',
+    ar: 'مبلغ الدفع لا يطابق المبلغ المعروض.',
+    action: 'retry',
+  },
+  quote_already_used: {
+    en: 'This quote has already been used.',
+    ur: 'یہ کوٹ پہلے ہی استعمال ہو چکا ہے۔',
+    ar: 'تم استخدام هذا العرض بالفعل.',
+    action: 'retry',
+  },
+  pricing_option_inactive: {
+    en: 'This pricing option is not available for purchase.',
+    ur: 'یہ قیمت کا آپشن خریداری کے لیے دستیاب نہیں ہے۔',
+    ar: 'خيار التسعير هذا غير متاح للشراء.',
+    action: 'none',
+  },
+  pricing_option_not_found: {
+    en: 'Pricing option not found.',
+    ur: 'قیمت کا آپشن نہیں ملا۔',
+    ar: 'لم يتم العثور على خيار التسعير.',
+    action: 'none',
+  },
+  discount_not_eligible: {
+    en: 'No submitted discount is eligible for this purchase.',
+    ur: 'جمع کرائی گئی کوئی رعایت اس خریداری کے لیے اہل نہیں ہے۔',
+    ar: 'لا يوجد خصم مقدَّم مؤهل لهذه العملية.',
+    action: 'none',
+  },
 }
 
 export function resolveApiError(error: unknown, locale: 'en' | 'ur' | 'ar' = 'en'): {

@@ -43,9 +43,17 @@ const jpeg = (size = 1000, type = 'image/jpeg') => {
   return f
 }
 
+const quote = {
+  quoteId: 'q-1', expiresAt: '2099-01-01T00:00:00.000Z', currency: 'PKR', durationLabel: '1 month', effectiveMonthly: '3000.00',
+  joiningFeeIncluded: false, subtotal: '3000.00', discountTotal: '0.00', taxLine: null, total: '3000.00',
+  lines: [{ type: 'MEMBERSHIP', description: 'Monthly Pass', quantity: 1, unitAmount: '3000.00', amount: '3000.00' }],
+  period: { startDate: '2026-12-16', endDate: '2027-01-16' },
+}
+
 beforeEach(() => {
   vi.restoreAllMocks()
   push.mockReset()
+  vi.spyOn(subscriptionsApi, 'getQuote').mockResolvedValue(quote as any)
   vi.spyOn(subscriptionsApi, 'createSubscription').mockResolvedValue({
     success: true,
     data: { subscription: { id: 'sub-1' }, payment: { id: 'pay-0', amount: '3000.00', currency: 'PKR' }, invoice: {} },
@@ -55,8 +63,14 @@ beforeEach(() => {
   vi.spyOn(meApi, 'uploadPaymentProof').mockResolvedValue({ success: true, data: {} } as any)
 })
 
-const toPayment = async () => {
+const continueToPayment = async () => {
+  // NEW-432: the review waits for the server's quote before it can continue.
+  await screen.findByTestId('quote-total')
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Continue to payment' })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }))
+}
+const toPayment = async () => {
+  await continueToPayment()
   await screen.findByTestId('bank-details')
 }
 
@@ -66,6 +80,8 @@ describe('website subscribe flow (P9c B)', () => {
     wrap(<BranchDetailPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Subscribe Now' }))
     const modal = await screen.findByRole('dialog')
+    await within(modal).findByTestId('quote-total')
+    await waitFor(() => expect(within(modal).getByRole('button', { name: /Continue to payment/ })).toBeEnabled())
     fireEvent.click(within(modal).getByRole('button', { name: /Continue to payment/ }))
 
     expect(await within(modal).findByTestId('bank-details')).toHaveTextContent('Account No: 0123456789')
@@ -128,7 +144,7 @@ describe('website subscribe flow (P9c B)', () => {
   it('a gym with no bank details: "Send request", pay at the gym, no receipt', async () => {
     vi.mocked(discoveryApi.getPaymentDetails).mockResolvedValue(null)
     dialog()
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }))
+    await continueToPayment()
     expect(await screen.findByText(COPY.noBank)).toBeInTheDocument()
     expect(screen.queryByTestId('proof-input')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Send request' }))
@@ -139,7 +155,7 @@ describe('website subscribe flow (P9c B)', () => {
   it('the gym\'s details fail to load: an error with retry, and the pay button stays off', async () => {
     vi.mocked(discoveryApi.getPaymentDetails).mockRejectedValue({ request: {}, message: 'Network Error' })
     dialog()
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }))
+    await continueToPayment()
     expect(await screen.findByTestId('error-state')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: "I've Paid — Upload Receipt" })).toBeDisabled()
   })

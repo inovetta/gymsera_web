@@ -1,16 +1,19 @@
 'use client'
 
+import { useState } from 'react'
 import { Check, Zap } from 'lucide-react'
-import { MembershipPlan } from '@/types'
+import { MembershipPlan, PricingOption } from '@/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { cn } from '@/lib/utils'
+import { defaultOption, formatAmount, fromPrice, purchasableOptions } from '@/lib/pricing'
 
 interface PlanCardProps {
   plan: MembershipPlan
-  onSubscribe?: (plan: MembershipPlan) => void
+  /** `option` is set when the plan has server pricing options; a plan without them is bought as before. */
+  onSubscribe?: (plan: MembershipPlan, option?: PricingOption) => void
   highlighted?: boolean
 }
 
@@ -22,6 +25,12 @@ const defaultFeatures = [
 
 export function PlanCard({ plan, onSubscribe, highlighted = false }: PlanCardProps) {
   const features = plan.features?.length ? plan.features : defaultFeatures
+  // NEW-432: one card per plan; the durations are chips and every number on them is the server's.
+  const options = purchasableOptions(plan)
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  // The shortest monthly option is chosen to begin with, so the price shows at once.
+  const picked = options.find((o) => o.id === pickedId) ?? defaultOption(options)
+  const currency = plan.currency
 
   return (
     <Card className={cn(
@@ -50,12 +59,54 @@ export function PlanCard({ plan, onSubscribe, highlighted = false }: PlanCardPro
         </div>
 
         <div className="mt-4">
-          <div className="flex items-baseline gap-1">
-            <span className="text-3xl font-bold text-primary">{formatCurrency(Number(plan.price), plan.currency)}</span>
-            <span className="text-muted-foreground text-sm">/{formatDuration(plan.durationType, plan.durationValue)}</span>
-          </div>
-          {Number(plan.joiningFee) > 0 && (
-            <p className="text-xs text-muted-foreground mt-1">+ {formatCurrency(Number(plan.joiningFee), plan.currency)} joining fee</p>
+          {options.length > 0 ? (
+            <>
+              <div className="flex items-baseline gap-1">
+                <span className="text-3xl font-bold text-primary" data-testid="plan-price">{formatAmount(picked?.price, picked?.currency || currency)}</span>
+                {picked?.durationLabel && <span className="text-muted-foreground text-sm">/ {picked.durationLabel}</span>}
+              </div>
+              {picked && picked.effectiveMonthly !== null && picked.effectiveMonthly !== undefined && picked.effectiveMonthly !== '' && (
+                <p className="text-xs text-muted-foreground mt-1" data-testid="plan-effective-monthly">
+                  {formatAmount(picked.effectiveMonthly, picked.currency || currency)} a month
+                </p>
+              )}
+              {plan.startingPrice != null && plan.startingPrice !== '' && (
+                <p className="text-xs text-muted-foreground mt-1" data-testid="plan-from-price">From {formatAmount(fromPrice(plan), currency)}</p>
+              )}
+              {plan.savings && (
+                <Badge variant="success" className="mt-2" data-testid="plan-savings">
+                  Save {String(plan.savings.percent)}%{plan.savings.comparisonLabel ? ` ${plan.savings.comparisonLabel}` : ''}
+                </Badge>
+              )}
+              <div role="radiogroup" aria-label={`${plan.name} durations`} className="mt-3 flex flex-wrap gap-2">
+                {options.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={o.id === picked?.id}
+                    onClick={() => setPickedId(o.id)}
+                    className={cn(
+                      'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                      o.id === picked?.id ? 'border-primary bg-primary text-primary-foreground' : 'hover:border-primary/60'
+                    )}
+                  >
+                    {o.durationLabel || o.label}
+                    {o.savings && <span className="ml-1 opacity-80">· Save {String(o.savings.percent)}%</span>}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-baseline gap-1">
+                <span className="text-3xl font-bold text-primary">{formatCurrency(Number(plan.price), plan.currency)}</span>
+                <span className="text-muted-foreground text-sm">/{formatDuration(plan.durationType, plan.durationValue)}</span>
+              </div>
+              {Number(plan.joiningFee) > 0 && (
+                <p className="text-xs text-muted-foreground mt-1">+ {formatCurrency(Number(plan.joiningFee), plan.currency)} joining fee</p>
+              )}
+            </>
           )}
         </div>
       </CardHeader>
@@ -93,7 +144,7 @@ export function PlanCard({ plan, onSubscribe, highlighted = false }: PlanCardPro
         <Button
           className="w-full"
           variant={highlighted ? 'default' : 'outline'}
-          onClick={() => onSubscribe?.(plan)}
+                    onClick={() => onSubscribe?.(plan, picked ?? undefined)}
         >
           {plan.isTrial ? 'Start Free Trial' : 'Subscribe Now'}
         </Button>

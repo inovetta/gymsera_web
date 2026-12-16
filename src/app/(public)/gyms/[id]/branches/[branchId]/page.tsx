@@ -22,7 +22,7 @@ import { discoveryApi } from '@/lib/api/discovery'
 import { VerifiedCheck } from '@/components/features/verified-check'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
-import { MembershipPlan, Branch } from '@/types'
+import { MembershipPlan, Branch, PricingOption } from '@/types'
 import { cn } from '@/lib/utils'
 
 export default function BranchDetailPage() {
@@ -33,6 +33,7 @@ export default function BranchDetailPage() {
 
   const [imgIdx, setImgIdx] = useState(0)
   const [selectedPlan, setSelectedPlan] = useState<MembershipPlan | null>(null)
+  const [selectedOption, setSelectedOption] = useState<PricingOption | null>(null)
   const [showSubscribeDialog, setShowSubscribeDialog] = useState(false)
   // P9c (C): a map that cannot load is hidden, never shown as Google's error box.
   const [mapUnavailable, setMapUnavailable] = useState(false)
@@ -45,12 +46,13 @@ export default function BranchDetailPage() {
   })
 
 
-  const handleSubscribe = (plan: MembershipPlan) => {
+  const handleSubscribe = (plan: MembershipPlan, option?: PricingOption) => {
     if (!isAuthenticated) {
       router.push(`/auth/login?from=/gyms/${gymId}/branches/${branchId}`)
       return
     }
     setSelectedPlan(plan)
+    setSelectedOption(option ?? null)
     setShowSubscribeDialog(true)
   }
 
@@ -359,6 +361,7 @@ export default function BranchDetailPage() {
         open={showSubscribeDialog}
         onOpenChange={setShowSubscribeDialog}
         plan={selectedPlan}
+        option={selectedOption}
         branch={branch}
         businessId={gymId}
       />
