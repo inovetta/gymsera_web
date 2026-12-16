@@ -126,6 +126,9 @@ export interface Branch {
 /** NEW-432: the server's membership type. Only INDIVIDUAL is sold through the plan card; FAMILY has its own flow (Phase 4). */
 export type MembershipType = 'INDIVIDUAL' | 'FAMILY'
 
+/** NEW-432: who a plan is for. The server sets it and enforces it; the browser only labels it. */
+export type PlanAudience = 'EVERYONE' | 'WOMEN' | 'MEN'
+
 /** NEW-432: one way to buy a plan. Every value is the server's; the browser never derives a price, label or saving. */
 export interface PricingOption {
   id: string
@@ -135,6 +138,8 @@ export interface PricingOption {
   /** Server-generated, e.g. "3 months". */
   durationLabel?: string
   membershipType?: MembershipType | string
+  /** Inherited from the plan. */
+  audience?: PlanAudience
   /** Two-decimal major units, as a string or a number. */
   price: string | number
   currency?: string
@@ -173,6 +178,7 @@ export interface MembershipPlan {
   features?: string[]
   /** NEW-432, additive: an API without them keeps showing the plan's own single price. */
   pricingOptions?: PricingOption[]
+  audience?: PlanAudience
   startingPrice?: string | number | null
   savings?: PlanSavings | null
 }

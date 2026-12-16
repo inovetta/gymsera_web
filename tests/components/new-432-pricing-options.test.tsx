@@ -3,12 +3,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { PlanCard } from '@/components/features/plan-card'
+import { ProfileGenderNote } from '@/components/features/profile-gender-note'
+import apiClient from '@/lib/api/client'
 import { SubscribeFlowDialog } from '@/components/features/subscribe-flow-dialog'
 import { SubscriptionCard } from '@/components/features/subscription-card'
 import { subscriptionsApi } from '@/lib/api/subscriptions'
 import { discoveryApi } from '@/lib/api/discovery'
 import { ERROR_COPY_FALLBACK, resolveApiError } from '@/lib/api/error-copy'
-import { readQuote, formatAmount, purchasableOptions } from '@/lib/pricing'
+import { readQuote, formatAmount, purchasableOptions, audienceLabel } from '@/lib/pricing'
 
 /**
  * NEW-432 (website): one card per plan with the server's "from" price, duration chips and savings; a review step
@@ -262,5 +264,65 @@ describe('quote reading, amounts and error copy', () => {
       expect(resolveApiError(failure(code), 'ur').message).toBe(ERROR_COPY_FALLBACK[code].ur)
       expect(resolveApiError(failure(code), 'ar').message).toBe(ERROR_COPY_FALLBACK[code].ar)
     }
+  })
+})
+
+describe('plan audience (NEW-432)', () => {
+  it.each([['WOMEN', 'Women only'], ['MEN', 'Men only']])('a %s plan shows the "%s" badge, to every visitor', (audience, text) => {
+    wrap(<PlanCard plan={{ ...plan, audience }} onSubscribe={vi.fn()} />)
+    expect(screen.getByTestId('plan-audience')).toHaveTextContent(text)
+  })
+
+  it('an EVERYONE plan, or an older API without audience, shows no badge', () => {
+    const { unmount } = wrap(<PlanCard plan={{ ...plan, audience: 'EVERYONE' }} onSubscribe={vi.fn()} />)
+    expect(screen.queryByTestId('plan-audience')).toBeNull()
+    unmount()
+    wrap(<PlanCard plan={plan} onSubscribe={vi.fn()} />)
+    expect(screen.queryByTestId('plan-audience')).toBeNull()
+    expect(audienceLabel(undefined)).toBeNull()
+  })
+
+  it('discovery passes profileGenderMissing through only when the server sends true, and keeps each plan\'s audience', async () => {
+    const answer = (extra: Record<string, unknown>) => ({
+      data: { success: true, data: { business: { id: 'gym-1', name: 'Iron Gym', branches: [] }, membershipPlans: [{ ...plan, audience: 'EVERYONE' }], ...extra } },
+    })
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValueOnce(answer({ profileGenderMissing: true }) as any)
+    const missing = await discoveryApi.getBusiness('gym-1')
+    expect(get).toHaveBeenCalledWith('/discovery/businesses/gym-1')
+    expect((missing.data as any).profileGenderMissing).toBe(true)
+    expect(missing.data!.membershipPlans[0].audience).toBe('EVERYONE')
+
+    get.mockResolvedValueOnce(answer({}) as any)
+    expect('profileGenderMissing' in ((await discoveryApi.getBusiness('gym-1')).data as any)).toBe(false)
+  })
+
+  it('the profile note says why only Everyone plans show and links to the profile', () => {
+    wrap(<ProfileGenderNote />)
+    expect(screen.getByTestId('profile-gender-note')).toHaveTextContent('plans for everyone only')
+    expect(screen.getByRole('link', { name: 'Complete your profile' })).toHaveAttribute('href', '/profile')
+  })
+
+  it('plan_audience_mismatch has the contract sentence in English and Urdu and Arabic copy (ur and ar need native review)', () => {
+    expect(resolveApiError(failure('plan_audience_mismatch')).message).toBe('This member does not match the plan audience.')
+    expect(resolveApiError(failure('profile_gender_required')).message).toBe('Complete the member profile gender before purchasing this plan.')
+    for (const code of ['plan_audience_mismatch', 'profile_gender_required']) {
+      expect(resolveApiError(failure(code), 'ur').message).toBe(ERROR_COPY_FALLBACK[code].ur)
+      expect(resolveApiError(failure(code), 'ar').message).toBe(ERROR_COPY_FALLBACK[code].ar)
+      expect(ERROR_COPY_FALLBACK[code].ur.length).toBeGreaterThan(5)
+      expect(ERROR_COPY_FALLBACK[code].ar.length).toBeGreaterThan(5)
+    }
+  })
+
+  it('a plan_audience_mismatch on purchase shows the sentence and creates nothing, with no re-quote loop', async () => {
+    const get = vi.spyOn(subscriptionsApi, 'getQuote').mockResolvedValue(readQuote(quote()))
+    const create = vi.spyOn(subscriptionsApi, 'createSubscription').mockRejectedValue(failure('plan_audience_mismatch'))
+    wrap(<SubscribeFlowDialog open onOpenChange={() => {}} plan={{ ...plan, audience: 'WOMEN' }} option={plan.pricingOptions[1]} branch={branch} businessId="gym-1" />)
+    await screen.findByTestId('quote-total')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue to payment' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }))
+    expect(await screen.findByText('This member does not match the plan audience.')).toBeInTheDocument()
+    expect(screen.queryByTestId('price-changed-notice')).toBeNull()
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(get).toHaveBeenCalledTimes(1)
   })
 })

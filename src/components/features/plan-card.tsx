@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { cn } from '@/lib/utils'
-import { defaultOption, formatAmount, fromPrice, purchasableOptions } from '@/lib/pricing'
+import { audienceLabel, defaultOption, formatAmount, fromPrice, purchasableOptions } from '@/lib/pricing'
 
 interface PlanCardProps {
   plan: MembershipPlan
@@ -31,6 +31,7 @@ export function PlanCard({ plan, onSubscribe, highlighted = false }: PlanCardPro
   // The shortest monthly option is chosen to begin with, so the price shows at once.
   const picked = options.find((o) => o.id === pickedId) ?? defaultOption(options)
   const currency = plan.currency
+  const audienceBadge = audienceLabel(plan.audience)
 
   return (
     <Card className={cn(
@@ -52,6 +53,9 @@ export function PlanCard({ plan, onSubscribe, highlighted = false }: PlanCardPro
         <div className="flex items-start justify-between">
           <div>
             <h3 className="font-bold text-lg">{plan.name}</h3>
+            {audienceBadge && (
+              <Badge variant="secondary" className="mt-1" data-testid="plan-audience">{audienceBadge}</Badge>
+            )}
             {plan.description && (
               <p className="text-sm text-muted-foreground mt-1">{plan.description}</p>
             )}

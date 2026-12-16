@@ -13,11 +13,17 @@ Contract: `gymsera_be` `docs/changes/NEW-432.md` (branch `feature/new-432-434-co
 - **Error copy** (en, ur, ar): `stale_quote`, `quote_amount_mismatch`, `quote_already_used`, `pricing_option_inactive`, `pricing_option_not_found`, `discount_not_eligible`. English is the contract's sentence.
 - The gym-owner register wizard is unchanged (owner decision: one default option).
 
-## Assumptions to confirm with Agent A (the contract is silent)
+## Settled by Agent A's final contract (gymsera_be `feat/new-432-pricing-options` `6da06b5`)
 
-1. **Where the website reads `pricingOptions[]`.** The contract adds them to `/membership-plans*`; this site reads plans from `GET /discovery/businesses/:id` (`membershipPlans`). The code reads `pricingOptions`, `startingPrice` and `savings` from whatever plan objects it gets; discovery must carry them.
-2. **Option fields** (`id, label, durationLabel, membershipType, price, effectiveMonthly, status, savings?`) and whether `savings` exists per option or only on the plan. The plan-level badge uses `plan.savings` as sent; chips show a saving only if the option has its own.
-3. **`POST /me/payments`**: this site pays through `/me/payments` (no amount) after the booking. The contract names `/payments` with `quoteId`. The quote id is sent on `POST /subscriptions` only.
-4. **Renew-quote parameter**: implemented NEW-431 takes `planId`; the NEW-432 contract says `pricingOptionId`. This site sends `pricingOptionId`.
-5. **Where Buy Again gets the option**: from `pricingOptionId` / `membershipType` on the subscription, if the server sends them; otherwise it sends neither and the server falls back to its default option.
-6. **FAMILY options** are hidden from the plan card (owner decision; family has its own flow in Phase 4).
+1. Discovery `GET /discovery/businesses/:id` carries `pricingOptions`, `startingPrice`, `savings`, `audience` per plan, and top-level `profileGenderMissing?`. The site reads them as sent (`getBusiness` passes `profileGenderMissing` through).
+2. Each option has its own `savings {amount, percent, comparisonLabel}` and `effectiveMonthly`; there is no option `label` (the chip uses `durationLabel`).
+3. `POST /me/payments` takes the amount from the quote bound at `POST /subscriptions`; the site sends no `quoteId` there. No change.
+4. Renew-quote takes `pricingOptionId` and optional `planId`; the site sends `pricingOptionId`.
+5. Buy Again with no option: the server reuses the prior option, else the plan's default. The site sends nothing extra.
+6. FAMILY options stay hidden from the plan card (Phase 4).
+
+## Plan audience
+
+- `plan.audience` is `EVERYONE | WOMEN | MEN`. A plan card shows a "Women only" / "Men only" badge to every visitor, signed in or not; nothing for EVERYONE.
+- The server filters plans for a signed-in traveller by profile gender. When their profile has no gender, discovery sets `profileGenderMissing: true` and lists Everyone plans only; the branch page then shows a note with a link to `/profile`. The plan queries are keyed on sign-in so a login refetches the filtered list.
+- `409 plan_audience_mismatch` (and `profile_gender_required`) show the contract's sentence, with ur and ar copy. The site never decides who may buy; the server does.

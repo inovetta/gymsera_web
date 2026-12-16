@@ -1,4 +1,4 @@
-import { MembershipPlan, PricingOption } from '@/types'
+import { MembershipPlan, PlanAudience, PricingOption } from '@/types'
 
 /**
  * NEW-432: display helpers for server prices. Nothing here adds, subtracts, multiplies or rounds money:
@@ -125,4 +125,11 @@ export function defaultOption(options: PricingOption[]): PricingOption | null {
   const monthly = options.filter((o) => o.durationUnit === 'MONTH' && Number.isFinite(Number(o.durationValue)))
   if (monthly.length > 0) return monthly.reduce((a, b) => (Number(b.durationValue) < Number(a.durationValue) ? b : a))
   return options[0] ?? null
+}
+
+/** NEW-432: the badge for a plan that is not for everyone. Null for EVERYONE and for an older API without `audience`. */
+export function audienceLabel(audience: PlanAudience | string | null | undefined): string | null {
+  if (audience === 'WOMEN') return 'Women only'
+  if (audience === 'MEN') return 'Men only'
+  return null
 }

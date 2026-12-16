@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PlanCard } from '@/components/features/plan-card'
+import { ProfileGenderNote } from '@/components/features/profile-gender-note'
 import { EmptyState } from '@/components/features/empty-state'
 import { ErrorState, statusOf } from '@/components/features/error-state'
 import { GymMap } from '@/components/features/gym-map'
@@ -40,7 +41,8 @@ export default function BranchDetailPage() {
   const hideMap = useCallback(() => setMapUnavailable(true), [])
 
   const { data: gymData, isLoading, error: gymError, refetch: refetchGym } = useQuery({
-    queryKey: ['business', gymId],
+    // The server filters plans by the signed-in traveller's gender, so a login changes the answer.
+    queryKey: ['business', gymId, isAuthenticated],
     queryFn: () => discoveryApi.getBusiness(gymId),
     enabled: !!gymId,
   })
@@ -287,6 +289,7 @@ export default function BranchDetailPage() {
             </h2>
             <span className="text-sm text-muted-foreground">{branchPlans.length} plan{branchPlans.length !== 1 ? 's' : ''} available</span>
           </div>
+          {isAuthenticated && gym?.profileGenderMissing && <ProfileGenderNote />}
           <p className="text-sm text-muted-foreground mb-5">
             Subscribe to <span className="font-medium text-foreground">{branch.branchName}</span> — select the plan that works for you
           </p>

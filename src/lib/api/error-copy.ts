@@ -425,6 +425,19 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
     ar: 'لا يوجد خصم مقدَّم مؤهل لهذه العملية.',
     action: 'none',
   },
+  // NEW-432 audience (409). The English is the server's own sentence; ur and ar need native-speaker review.
+  plan_audience_mismatch: {
+    en: 'This member does not match the plan audience.',
+    ur: 'یہ رکن اس پلان کے مخصوص گروہ سے مطابقت نہیں رکھتا۔',
+    ar: 'هذا العضو لا يتوافق مع الفئة المخصصة لهذه الخطة.',
+    action: 'none',
+  },
+  profile_gender_required: {
+    en: 'Complete the member profile gender before purchasing this plan.',
+    ur: 'اس پلان کی خریداری سے پہلے رکن کی پروفائل میں جنس مکمل کریں۔',
+    ar: 'أكمل بيانات الجنس في ملف العضو قبل شراء هذه الخطة.',
+    action: 'none',
+  },
 }
 
 export function resolveApiError(error: unknown, locale: 'en' | 'ur' | 'ar' = 'en'): {

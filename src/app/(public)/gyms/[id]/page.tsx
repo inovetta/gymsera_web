@@ -54,7 +54,7 @@ export default function GymDetailPage() {
   const [heroIndex, setHeroIndex] = useState(0)
 
   const { data: gymData, isLoading: gymLoading, error: gymError, refetch: refetchGym } = useQuery({
-    queryKey: ['gym', id],
+    queryKey: ['gym', id, isAuthenticated],
     queryFn: () => discoveryApi.getBusiness(id),
     enabled: !!id,
   })
