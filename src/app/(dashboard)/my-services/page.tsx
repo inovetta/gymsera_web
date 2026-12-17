@@ -56,6 +56,11 @@ export default function MyServicesPage() {
                   <Link href={`/my-services/${p.id}`} className="font-medium text-sm hover:underline">
                     {[p.serviceName, p.optionName].filter(Boolean).join(' — ') || 'Service'}
                   </Link>
+                  {(p.branchName || p.trainerName) && (
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {[p.branchName, p.trainerName ? `with ${p.trainerName}` : null].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                   {p.periodStart && p.periodEnd && (
                     <p className="text-xs text-muted-foreground mt-0.5">{formatDate(p.periodStart)} – {formatDate(p.periodEnd)}</p>
                   )}

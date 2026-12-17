@@ -19,6 +19,8 @@ export interface ServiceOption {
   currency?: string
   sessionCount?: number | null
   trainerId?: string | null
+  /** First name plus last initial, as the server wrote it, when `trainerId` is set. */
+  trainerName?: string | null
 }
 
 export interface ServiceOffer {
@@ -39,6 +41,12 @@ export interface ServicePurchase {
   serviceId: string
   optionId: string
   trainerId?: string | null
+  trainerName?: string | null
+  branchName?: string | null
+  createdAt?: string
+  /** Present on GET /me/services/:id (Planned): nested in the purchase. */
+  payment?: { id: string; status: string; amount: MoneyValue; currency?: string; businessDate?: string } | null
+  invoice?: ServiceInvoice | null
   status: 'PENDING' | 'ACTIVE' | 'FAILED' | 'CANCELLED' | 'EXPIRED' | string
   amount: MoneyValue
   currency?: string
@@ -47,7 +55,7 @@ export interface ServicePurchase {
   remainingSessions?: number | null
   serviceName?: string | null
   optionName?: string | null
-  allowedActions?: { view?: ServiceAction; requestCancel?: ServiceAction; renew?: ServiceAction }
+  allowedActions?: { view?: ServiceAction; renew?: ServiceAction }
 }
 
 export interface ServiceInvoiceLine {

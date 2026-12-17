@@ -107,6 +107,12 @@ export function ServiceQuoteDialog({ open, onOpenChange, title, summary, queryKe
               <Clock className="h-4 w-4 text-primary shrink-0 mt-0.5" />
               <span>Your request is pending. {SERVICE_COPY.payAtReception}</span>
             </p>
+            {(purchase?.serviceName || purchase?.branchName) && (
+              <p className="text-xs text-muted-foreground" data-testid="service-pending-names">
+                {[[purchase.serviceName, purchase.optionName].filter(Boolean).join(' — '), purchase.branchName].filter(Boolean).join(' at ')}
+                {purchase.trainerName ? ` · with ${purchase.trainerName}` : ''}
+              </p>
+            )}
             {purchase?.status && <p className="text-xs text-muted-foreground">Status: {purchase.status}</p>}
           </div>
         ) : notLive || quoteNotLive ? (

@@ -25,7 +25,7 @@ vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ user: authed ? { id: 'u1'
 const svc = (over: any = {}) => ({
   id: 'svc-1', name: 'Personal Training', description: 'One to one', serviceType: 'PACKAGE', branchId: 'br-1',
   pricingOptions: [
-    { id: 'opt-1', label: '10 sessions', durationLabel: '1 month', effectiveMonthly: '9000.00', price: '9000.00', currency: 'PKR', sessionCount: 10 },
+    { id: 'opt-1', label: '10 sessions', durationLabel: '1 month', effectiveMonthly: '9000.00', price: '9000.00', currency: 'PKR', sessionCount: 10, trainerId: 't1', trainerName: 'Alice K.' },
     { id: 'opt-2', label: 'Single session', durationLabel: null, effectiveMonthly: null, price: '1200.00', currency: 'PKR', sessionCount: 1 },
   ],
   ...over,
@@ -33,7 +33,8 @@ const svc = (over: any = {}) => ({
 const quoteBody = (over: any = {}) => ({
   quoteId: 'q-1', expiresAt: '2099-01-01T00:00:00.000Z', currency: 'PKR',
   service: { id: 'svc-1', name: 'Personal Training', serviceType: 'PACKAGE' },
-  option: { id: 'opt-1', label: '10 sessions', durationLabel: '1 month', effectiveMonthly: '9000.00' },
+  option: { id: 'opt-1', label: '10 sessions', durationLabel: '1 month', effectiveMonthly: '9000.00', trainerName: 'Alice K.' },
+  durationLabel: '1 month', effectiveMonthly: '9000.00',
   quantity: 1, lines: [{ type: 'SERVICE', description: 'Personal Training — 10 sessions', quantity: 1, unitAmount: '9000.00', amount: '9000.00' }],
   subtotal: '9000.00', discountTotal: 0, taxLine: null, total: '9000.00', joiningFeeIncluded: false, ...over,
 })
@@ -66,7 +67,7 @@ beforeEach(() => {
   authed = true
   list = vi.spyOn(servicesApi, 'list').mockResolvedValue({ services: [svc()] })
   quote = vi.spyOn(servicesApi, 'quote').mockImplementation(async () => reviewQuote(quoteBody()))
-  purchase = vi.spyOn(servicesApi, 'purchase').mockResolvedValue({ purchase: { id: 'pur-1', status: 'PENDING', amount: '9000.00' } as any, paymentRequired: true })
+  purchase = vi.spyOn(servicesApi, 'purchase').mockResolvedValue({ quoteId: 'q-1', purchase: { id: 'pur-1', status: 'PENDING', amount: '9000.00', serviceName: 'Personal Training', optionName: '10 sessions', branchName: 'Main Branch', trainerName: 'Alice K.' } as any, paymentRequired: true })
 })
 
 describe('Services section', () => {
@@ -78,6 +79,7 @@ describe('Services section', () => {
     const without = screen.getByTestId('service-option-opt-2')
     expect(withMonthly.textContent).toContain('10 sessions')
     expect(withMonthly.textContent).toContain('a month')
+    expect(withMonthly.textContent).toContain('with Alice K.')
     expect(without.textContent).toContain('1,200')
     expect(without.querySelector('[data-testid="service-effective-monthly"]')).toBeNull()
     expect(without.textContent).not.toMatch(/\/mo|a month/)
@@ -128,7 +130,7 @@ describe('Service quote and purchase request', () => {
   })
 
   it('a per-month figure shows only when effectiveMonthly is not null', async () => {
-    quote.mockImplementation(async () => reviewQuote(quoteBody({ option: { id: 'opt-2', label: 'x', durationLabel: null, effectiveMonthly: null } })))
+    quote.mockImplementation(async () => reviewQuote(quoteBody({ durationLabel: null, effectiveMonthly: null, option: { id: 'opt-2', label: 'x', durationLabel: null, effectiveMonthly: null } })))
     section()
     await buy('opt-2')
     expect(screen.queryByTestId('quote-effective-monthly')).toBeNull()
@@ -147,6 +149,7 @@ describe('Service quote and purchase request', () => {
     expect(body.idempotencyKey.length).toBeGreaterThan(8)
     expect(screen.getByTestId('service-pending').textContent).toMatch(/pending/i)
     expect(screen.getByTestId('service-pending').textContent).toMatch(/reception/i)
+    expect(screen.getByTestId('service-pending-names').textContent).toBe('Personal Training — 10 sessions at Main Branch · with Alice K.')
   })
 
   it('a retry after a failed attempt reuses the same idempotency key', async () => {
@@ -248,6 +251,13 @@ describe('payment rows', () => {
 })
 
 describe('My services (routes not live yet)', () => {
+  it('reads the nested invoice of GET /me/services/:id', async () => {
+    const apiClient = (await import('@/lib/api/client')).default
+    vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { data: { purchase: { id: 'p1', status: 'ACTIVE', invoice: { id: 'i1', invoiceNo: 'INV-1', lines: [] } } } } } as any)
+    const r = await servicesApi.getMine('p1')
+    expect(r.invoice?.invoiceNo).toBe('INV-1')
+  })
+
   it('says "not available yet" when GET /me/services is not built', async () => {
     vi.spyOn(servicesApi, 'listMine').mockRejectedValue({ response: { status: 404, data: { error: { code: 'not_found' } } } })
     wrap(<MyServicesPage />)

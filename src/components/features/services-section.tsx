@@ -68,7 +68,7 @@ export function ServicesSection({ branchId, branchName, returnTo }: { branchId: 
                   <div className="min-w-0">
                     <p className="font-medium">{option.label}</p>
                     <p className="text-xs text-muted-foreground">
-                      {[option.durationLabel, option.sessionCount ? `${option.sessionCount} sessions` : null].filter(Boolean).join(' · ')}
+                      {[option.durationLabel, option.sessionCount ? `${option.sessionCount} sessions` : null, option.trainerName ? `with ${option.trainerName}` : null].filter(Boolean).join(' · ')}
                     </p>
                     {option.effectiveMonthly !== null && option.effectiveMonthly !== undefined && option.effectiveMonthly !== '' && (
                       <p className="text-xs text-muted-foreground" data-testid="service-effective-monthly">

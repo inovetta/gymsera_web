@@ -10,6 +10,7 @@ export interface ServiceQuoteParams {
 }
 
 export interface ServicePurchaseResult {
+  quoteId?: string
   purchase: ServicePurchase
   paymentRequired: boolean
 }
@@ -46,7 +47,7 @@ export const servicesApi = {
   /** Live. Creates a PENDING purchase. One idempotency key per attempt; reuse it only to retry the same quote. */
   purchase: async (serviceId: string, body: { quoteId: string; idempotencyKey: string }): Promise<ServicePurchaseResult> => {
     const { data } = await apiClient.post(`/services/${serviceId}/purchases`, body)
-    return { purchase: data?.data?.purchase, paymentRequired: data?.data?.paymentRequired !== false }
+    return { quoteId: data?.data?.quoteId, purchase: data?.data?.purchase, paymentRequired: data?.data?.paymentRequired !== false }
   },
 
   // ── Contracted, not live yet ("Next" in NEW-433 §2). Behind this layer so the screens switch with no change. ──
@@ -58,7 +59,9 @@ export const servicesApi = {
 
   getMine: async (purchaseId: string): Promise<{ purchase: ServicePurchase; invoice: ServiceInvoice | null }> => {
     const { data } = await apiClient.get(`/me/services/${purchaseId}`)
-    return { purchase: data?.data?.purchase, invoice: data?.data?.invoice ?? null }
+    // Contract: invoice and payment are nested inside `purchase`.
+    const purchase = data?.data?.purchase
+    return { purchase, invoice: purchase?.invoice ?? data?.data?.invoice ?? null }
   },
 
   renewQuote: async (purchaseId: string, optionId: string): Promise<Quote> => {
@@ -68,6 +71,6 @@ export const servicesApi = {
 
   renew: async (purchaseId: string, body: { quoteId: string; idempotencyKey: string }): Promise<ServicePurchaseResult> => {
     const { data } = await apiClient.post(`/me/services/${purchaseId}/renew`, body)
-    return { purchase: data?.data?.purchase, paymentRequired: data?.data?.paymentRequired !== false }
+    return { quoteId: data?.data?.quoteId, purchase: data?.data?.purchase, paymentRequired: data?.data?.paymentRequired !== false }
   },
 }
