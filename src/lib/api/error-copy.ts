@@ -364,11 +364,12 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
     ar: 'الطلب قيد المعالجة بالفعل. يرجى الانتظار.',
     action: 'retry',
   },
+  // NEW-433: shown to members buying a service, so the wording is plain. ur and ar NEED NATIVE-SPEAKER REVIEW.
   idempotency_key_reuse: {
-    en: 'This idempotency key was previously used with a different request payload.',
-    ur: 'یہ آئیڈیمپوٹینسی کلید پہلے مختلف ڈیٹا کے ساتھ استعمال ہو چکی ہے۔',
-    ar: 'تم استخدام مفتاح عدم التكرار هذا مسبقاً مع حمولة مختلفة.',
-    action: 'none',
+    en: 'This request could not be completed as sent. Please start again.',
+    ur: 'یہ درخواست جیسے بھیجی گئی تھی ویسے مکمل نہیں ہو سکی۔ براہ کرم دوبارہ شروع کریں۔',
+    ar: 'تعذّر إكمال هذا الطلب كما أُرسل. يرجى البدء من جديد.',
+    action: 'retry',
   },
   rate_limit_exceeded: {
     en: 'Too many requests. Please wait a moment before trying again.',
@@ -394,6 +395,38 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
     ur: 'یہ کوٹ ختم ہو چکا ہے یا موجودہ رکنیت کی قیمت سے مطابقت نہیں رکھتا۔ نیا کوٹ حاصل کریں۔',
     ar: 'انتهت صلاحية هذا العرض أو لم يعد يطابق سعر العضوية الحالي. اطلب عرضًا جديدًا.',
     action: 'retry',
+  },
+  // NEW-433 additional services (gymsera_be docs/changes/NEW-433.md §3). Generic on purpose. ur and ar NEED NATIVE-SPEAKER REVIEW
+  // (machine-drafted). stale_quote and quote_already_used above also serve services.
+  service_not_found: {
+    en: 'This service could not be found. It may no longer be offered.',
+    ur: 'یہ سروس نہیں ملی۔ ہو سکتا ہے اب پیش نہ کی جا رہی ہو۔',
+    ar: 'تعذّر العثور على هذه الخدمة. ربما لم تعد متاحة.',
+    action: 'none',
+  },
+  service_option_not_found: {
+    en: 'This service option could not be found. Please choose another option.',
+    ur: 'یہ سروس آپشن نہیں ملا۔ براہ کرم کوئی دوسرا آپشن منتخب کریں۔',
+    ar: 'تعذّر العثور على خيار الخدمة هذا. يرجى اختيار خيار آخر.',
+    action: 'none',
+  },
+  service_inactive: {
+    en: 'This service is not available for purchase right now.',
+    ur: 'یہ سروس اس وقت خریداری کے لیے دستیاب نہیں ہے۔',
+    ar: 'هذه الخدمة غير متاحة للشراء حاليًا.',
+    action: 'none',
+  },
+  pending_payment_exists: {
+    en: 'This purchase already has a payment waiting. Please check with the gym reception.',
+    ur: 'اس خریداری کی ادائیگی پہلے سے زیر التواء ہے۔ براہ کرم جم کے ریسپشن سے رابطہ کریں۔',
+    ar: 'هناك دفعة معلّقة بالفعل لهذه العملية. يرجى مراجعة استقبال النادي.',
+    action: 'none',
+  },
+  branch_required: {
+    en: 'Please choose a branch first.',
+    ur: 'براہ کرم پہلے برانچ منتخب کریں۔',
+    ar: 'يرجى اختيار الفرع أولاً.',
+    action: 'none',
   },
   quote_amount_mismatch: {
     en: 'Payment amount does not match the quoted amount.',

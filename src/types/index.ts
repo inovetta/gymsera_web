@@ -278,6 +278,9 @@ export interface Payment {
   notes?: string
   createdAt: string
   user?: User
+  /** NEW-433: on a SERVICE payment only. Absent on membership rows and on an older API. */
+  servicePurchase?: import('@/lib/services').PaymentServicePurchase | null
+  invoice?: import('@/lib/services').ServiceInvoice | null
 }
 
 export interface Invoice {

@@ -22,6 +22,7 @@ import { OfflineBanner } from '@/components/features/offline-banner'
 const navItems = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { label: 'My Subscriptions', href: '/subscriptions', icon: CreditCard },
+  { label: 'My Services', href: '/my-services', icon: Dumbbell },
   { label: 'Payments', href: '/payments', icon: Wallet },
   { label: 'Account Statement', href: '/account-statement', icon: FileText },
   { label: 'Profile', href: '/profile', icon: User },
