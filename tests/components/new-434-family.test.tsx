@@ -9,6 +9,8 @@ import { FamilyInvitationCard } from '@/components/features/family-invitation-ca
 import FamilyInvitationPage from '@/app/(dashboard)/traveler/family-invitations/[id]/page'
 import FamiliesPage from '@/app/(dashboard)/traveler/families/page'
 import { familiesApi } from '@/lib/api/families'
+import { discoveryApi } from '@/lib/api/discovery'
+import { meApi } from '@/lib/api/me'
 import { ERROR_COPY_FALLBACK } from '@/lib/api/error-copy'
 import { FAMILY_COPY, notReadySlots, readFamilyQuote, familyRouteNotLive } from '@/lib/families'
 
@@ -177,6 +179,82 @@ describe('invite, remove, quote, checkout', () => {
     const [a, b] = checkout.mock.calls.map((c: any) => c[0])
     expect(b.quoteId).not.toBe(a.quoteId)
     expect(b.idempotencyKey).not.toBe(a.idempotencyKey)
+  })
+})
+
+describe('server roster, payment and quote names', () => {
+  it('uses the server roster when it is live: state, masked email, and remove by the server invitationId', async () => {
+    const members = [
+      { familyMemberId: 'fm1', slotNumber: 1, state: 'ACCEPTED', relationship: 'SELF' },
+      { familyMemberId: 'fm2', slotNumber: 2, state: 'INVITED', invitationId: 'srv-inv', emailMasked: 's***@e***.com', relationship: 'SPOUSE' },
+      { familyMemberId: 'fm3', slotNumber: 3, state: 'ACCEPTED', displayName: 'Sam Q.', relationship: 'CHILD' },
+    ]
+    const changed = vi.fn()
+    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} serverMembers={members as any} onRosterChanged={changed} />)
+    expect(screen.getByTestId('family-slot-2-state').textContent).toContain('s***@e***.com')
+    expect(screen.getByTestId('family-slot-3-state').textContent).toContain('Accepted')
+    // an accepted member has no remove button; a pending invitation has one
+    expect(screen.getByTestId('family-slot-3').querySelector('button')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove invitation' }))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('fam-1', 'srv-inv'))
+    await waitFor(() => expect(changed).toHaveBeenCalled())
+  })
+
+  it('ignores the saved slots when the server roster is present', () => {
+    window.sessionStorage.setItem('gymsera_family_slots_fam-1', JSON.stringify([{ slotNumber: 2, invitationId: 'old', relationship: 'SPOUSE', expiresAt: '2099-01-01T00:00:00Z' }]))
+    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} serverMembers={[]} />)
+    expect(screen.getByTestId('family-slot-2').querySelector('input')).toBeTruthy()
+  })
+
+  it('shows memberName and slot on the quote lines', async () => {
+    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} />)
+    fireEvent.click(screen.getByTestId('family-get-quote'))
+    await screen.findByTestId('quote-total')
+    const names = screen.getAllByTestId('quote-line-member').map((n) => n.textContent)
+    expect(names).toEqual(['1. Payer', '2. Sam'])
+  })
+
+  it('after checkout shows the payment method and the response bank details, and uploads the receipt for a BANK_TRANSFER', async () => {
+    checkout.mockResolvedValue({
+      payment: { id: 'pay-f', method: 'BANK_TRANSFER', amount: '5000.00', currency: 'PKR' },
+      paymentDetails: { bankName: 'Meezan', accountTitle: 'Iron Gym', accountNumber: '0123' },
+    } as any)
+    const getDetails = vi.spyOn(discoveryApi, 'getPaymentDetails')
+    const upload = vi.spyOn(meApi, 'uploadPaymentProof').mockResolvedValue({ success: true, data: {} } as any)
+    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} businessId="gym-1" />)
+    fireEvent.click(screen.getByTestId('family-get-quote'))
+    await screen.findByTestId('quote-total')
+    fireEvent.click(screen.getByTestId('family-confirm'))
+    await screen.findByTestId('family-payment')
+    expect(screen.getByTestId('family-payment-method').textContent).toBe('BANK_TRANSFER')
+    expect(screen.getByTestId('family-payment-amount').textContent).toContain('5,000')
+    expect(screen.getByTestId('family-bank-details').textContent).toContain('Meezan')
+    expect(getDetails).not.toHaveBeenCalled()
+    const file = new File(['x'], 'r.jpg', { type: 'image/jpeg' })
+    fireEvent.change(screen.getByTestId('family-proof-input'), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole('button', { name: /upload receipt/i }))
+    await screen.findByTestId('family-receipt-sent')
+    expect(upload).toHaveBeenCalledWith('pay-f', file)
+  })
+
+  it('falls back to the gym payment details when the response has none, and a non-bank method says to pay the gym', async () => {
+    const getDetails = vi.spyOn(discoveryApi, 'getPaymentDetails').mockResolvedValue({ bankName: 'HBL', accountNumber: '9' } as any)
+    checkout.mockResolvedValueOnce({ payment: { id: 'p', method: 'BANK_TRANSFER', amount: '1.00' } } as any)
+    const { unmount } = wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} businessId="gym-1" />)
+    fireEvent.click(screen.getByTestId('family-get-quote'))
+    await screen.findByTestId('quote-total')
+    fireEvent.click(screen.getByTestId('family-confirm'))
+    expect((await screen.findByTestId('family-bank-details')).textContent).toContain('HBL')
+    expect(getDetails).toHaveBeenCalledWith('gym-1')
+    unmount()
+    checkout.mockResolvedValueOnce({ payment: { id: 'p2', method: 'CASH', amount: '1.00' } } as any)
+    wrap(<FamilyBuilder familyId="fam-2" pricingOptionId="opt-f" capacity={3} businessId="gym-1" />)
+    fireEvent.click(screen.getByTestId('family-get-quote'))
+    await screen.findByTestId('quote-total')
+    fireEvent.click(screen.getByTestId('family-confirm'))
+    await screen.findByTestId('family-payment')
+    expect(screen.queryByTestId('family-bank-details')).toBeNull()
+    expect(screen.getByTestId('family-payment').textContent).toContain('Pay the gym directly')
   })
 })
 

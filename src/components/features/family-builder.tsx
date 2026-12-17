@@ -8,11 +8,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/features/error-state'
+import { FamilyPayment } from '@/components/features/family-payment'
 import { QuoteBreakdown } from '@/components/features/quote-breakdown'
-import { familiesApi } from '@/lib/api/families'
+import { CheckoutResult, familiesApi } from '@/lib/api/families'
 import { ERROR_COPY_FALLBACK, resolveApiError } from '@/lib/api/error-copy'
 import {
-  famText, loadSlots, LocalSlot, newKey, notReadySlots, NotReadySlot, RELATIONSHIPS, saveSlots, slotStateText,
+  famText, FamilyMemberRow, loadSlots, LocalSlot, newKey, notReadySlots, NotReadySlot, RELATIONSHIPS, saveSlots, slotStateText,
 } from '@/lib/families'
 import { formatDate } from '@/lib/utils'
 
@@ -25,23 +26,28 @@ interface Props {
   /** The family plan's capacity (the server's). Slot 1 is the payer; slots 2..capacity are invitations. */
   capacity: number
   currency?: string
+  businessId?: string
+  /** The server's roster (GET /me/families/:id) once that route is live; undefined while it is mocked, then the tab's saved slots are used. */
+  serverMembers?: FamilyMemberRow[]
+  /** Called after an invitation is sent or removed so the roster is read again. */
+  onRosterChanged?: () => void
 }
 
 /**
  * NEW-434: the payer's draft family. Invite by verified email into numbered slots, remove a pending invitation, read
  * the server's quote for the whole roster, then check out. The server decides roster readiness and every amount.
  */
-export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency }: Props) {
+export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, businessId, serverMembers, onRosterChanged }: Props) {
   const [slots, setSlots] = useState<LocalSlot[]>([])
   const [blocked, setBlocked] = useState<NotReadySlot[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [wantQuote, setWantQuote] = useState(false)
   const [priceChanged, setPriceChanged] = useState(false)
-  const [done, setDone] = useState(false)
+  const [done, setDone] = useState<CheckoutResult | null>(null)
   const attempt = useRef<{ quoteId: string; key: string } | null>(null)
 
   useEffect(() => { setSlots(loadSlots(familyId)) }, [familyId])
-  const update = (next: LocalSlot[]) => { setSlots(next); saveSlots(familyId, next); setBlocked(null); setWantQuote(false) }
+  const update = (next: LocalSlot[]) => { setSlots(next); saveSlots(familyId, next); setBlocked(null); setWantQuote(false); onRosterChanged?.() }
 
   const quoteQuery = useQuery({
     queryKey: ['family-quote', familyId, pricingOptionId],
@@ -60,7 +66,7 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency }:
       if (!attempt.current || attempt.current.quoteId !== quote.quoteId) attempt.current = { quoteId: quote.quoteId, key: newKey() }
       return familiesApi.checkout({ familyId, quoteId: quote.quoteId, idempotencyKey: attempt.current.key })
     },
-    onSuccess: () => { setDone(true); setError(null); setPriceChanged(false) },
+    onSuccess: (res) => { setDone(res ?? {}); setError(null); setPriceChanged(false) },
     onError: (err) => {
       const ready = notReadySlots(err)
       if (ready) { setBlocked(ready); setWantQuote(false); return }
@@ -78,12 +84,22 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency }:
       <div className="rounded-2xl border bg-white p-6 space-y-3" data-testid="family-done">
         <h2 className="font-bold flex items-center gap-2"><CheckCircle className="h-5 w-5 text-success" />{famText('doneTitle')}</h2>
         <p className="text-sm text-muted-foreground">{famText('doneBody')}</p>
-        <Link href="/payments" className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">{famText('viewPayments')}</Link>
+        <FamilyPayment result={done} businessId={businessId} />
       </div>
     )
   }
 
-  const bySlot = new Map(slots.map((s) => [s.slotNumber, s]))
+  // The server's roster wins once it is live; until then the tab's saved slots (ids and times only) stand in.
+  const bySlot = new Map<number, SlotInfo>()
+  if (serverMembers) {
+    for (const m of serverMembers) {
+      if (typeof m.slotNumber === 'number' && m.slotNumber >= 2 && m.state !== 'REMOVED' && m.state !== 'REPLACED') {
+        bySlot.set(m.slotNumber, { invitationId: m.invitationId ?? undefined, state: m.state, label: m.displayName || m.emailMasked || undefined })
+      }
+    }
+  } else {
+    for (const s of slots) bySlot.set(s.slotNumber, { invitationId: s.invitationId, expiresAt: s.expiresAt })
+  }
   const blockedBySlot = new Map((blocked ?? []).map((b) => [b.slotNumber, b.state]))
   const open = Array.from({ length: Math.max(0, capacity - 1) }, (_, i) => i + 2)
 
@@ -145,10 +161,12 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency }:
   )
 }
 
+interface SlotInfo { invitationId?: string; state?: string; label?: string; expiresAt?: string }
+
 function SlotRow({ slotNumber, familyId, invited, blockedState, onInvited, onRemoved }: {
   slotNumber: number
   familyId: string
-  invited?: LocalSlot
+  invited?: SlotInfo
   blockedState?: string
   onInvited: (s: LocalSlot) => void
   onRemoved: () => void
@@ -166,7 +184,7 @@ function SlotRow({ slotNumber, familyId, invited, blockedState, onInvited, onRem
     onError: (err) => setError(resolveApiError(err).message),
   })
   const remove = useMutation({
-    mutationFn: () => familiesApi.removeInvitation(familyId, invited!.invitationId),
+    mutationFn: () => familiesApi.removeInvitation(familyId, invited!.invitationId!),
     onSuccess: () => { setError(null); onRemoved() },
     onError: (err) => setError(resolveApiError(err).message),
   })
@@ -178,14 +196,19 @@ function SlotRow({ slotNumber, familyId, invited, blockedState, onInvited, onRem
         {invited && (
           <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid={`family-slot-${slotNumber}-state`}>
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            {blockedState ? slotStateText(blockedState) : `${famText('invited')} · ${famText('expires')} ${formatDate(invited.expiresAt)}`}
+            {invited.label ? `${invited.label} · ` : ''}
+            {blockedState ? slotStateText(blockedState)
+              : invited.state === 'ACCEPTED' || invited.state === 'DESK_CONSENTED' ? famText('accepted')
+              : invited.state && invited.state !== 'INVITED' ? slotStateText(invited.state)
+              : `${famText('invited')}${invited.expiresAt ? ` · ${famText('expires')} ${formatDate(invited.expiresAt)}` : ''}`}
           </span>
         )}
       </div>
       {invited ? (
+        invited.invitationId && invited.state !== 'ACCEPTED' && invited.state !== 'DESK_CONSENTED' && invited.state !== 'ACTIVE' && (
         <Button size="sm" variant="outline" loading={remove.isPending} onClick={() => remove.mutate()} className="gap-1">
           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />{famText('removeInvite')}
-        </Button>
+        </Button>)
       ) : (
         <form
           className="flex flex-col sm:flex-row gap-2"

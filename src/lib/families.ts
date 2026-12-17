@@ -41,6 +41,9 @@ export interface ActionFlag { allowed: boolean; reasonCode?: string | null }
 
 export interface FamilyMemberRow {
   familyMemberId: string
+  /** Draft slot members: the pending invitation (to remove it) and a masked email the server wrote. */
+  invitationId?: string | null
+  emailMasked?: string | null
   memberSubscriptionId?: string | null
   userId?: string
   displayName?: string
@@ -49,7 +52,7 @@ export interface FamilyMemberRow {
   status?: string
   branchId?: string
   slotNumber?: number
-  allowedActions?: Partial<Record<'qr' | 'regenerateQr' | 'remove', ActionFlag>>
+  allowedActions?: Partial<Record<'qr' | 'regenerateQr' | 'remove' | 'invite', ActionFlag>>
 }
 
 export interface FamilyView {
@@ -164,6 +167,13 @@ export const FAMILY_COPY = {
   accepted: { en: 'Accepted', ur: 'قبول کر لیا', ar: 'مقبولة' },
   doneTitle: { en: 'Family created', ur: 'فیملی بن گئی', ar: 'تم إنشاء العائلة' },
   doneBody: { en: 'Your family is waiting for payment. Everyone is activated together once the gym confirms your single payment.', ur: 'آپ کی فیملی ادائیگی کی منتظر ہے۔ جم آپ کی ایک ادائیگی کی تصدیق کرے تو سب ایک ساتھ فعال ہو جاتے ہیں۔', ar: 'عائلتك بانتظار الدفع. يتم تفعيل الجميع معًا بعد أن يؤكد النادي دفعتك الواحدة.' },
+  payTitle: { en: 'Pay for your family', ur: 'اپنی فیملی کی ادائیگی کریں', ar: 'ادفع لعائلتك' },
+  payMethod: { en: 'Payment method', ur: 'ادائیگی کا طریقہ', ar: 'طريقة الدفع' },
+  payBank: { en: 'Transfer the amount to the account below, then upload your receipt.', ur: 'رقم نیچے دیے گئے اکاؤنٹ میں منتقل کریں، پھر اپنی رسید اپ لوڈ کریں۔', ar: 'حوّل المبلغ إلى الحساب أدناه، ثم ارفع إيصالك.' },
+  payAtGym: { en: "Pay the gym directly. The host confirms your family's plan.", ur: 'جم کو براہ راست ادائیگی کریں۔ میزبان آپ کی فیملی کے پلان کی تصدیق کرتا ہے۔', ar: 'ادفع للنادي مباشرة. يؤكد المضيف خطة عائلتك.' },
+  chooseReceipt: { en: 'Choose receipt image', ur: 'رسید کی تصویر منتخب کریں', ar: 'اختر صورة الإيصال' },
+  sendReceipt: { en: "I've paid, upload receipt", ur: 'میں نے ادائیگی کر دی، رسید اپ لوڈ کریں', ar: 'لقد دفعت، ارفع الإيصال' },
+  receiptSent: { en: 'Receipt sent. The host is checking your transfer.', ur: 'رسید بھیج دی گئی۔ میزبان آپ کی منتقلی چیک کر رہا ہے۔', ar: 'تم إرسال الإيصال. يتحقق المضيف من تحويلك.' },
   viewPayments: { en: 'View my payments', ur: 'میری ادائیگیاں دیکھیں', ar: 'عرض مدفوعاتي' },
   notAvailable: { en: 'This part of family plans is not available yet.', ur: 'فیملی پلانز کا یہ حصہ ابھی دستیاب نہیں ہے۔', ar: 'هذا الجزء من خطط العائلة غير متاح بعد.' },
   members: { en: 'Members', ur: 'اراکین', ar: 'الأعضاء' },

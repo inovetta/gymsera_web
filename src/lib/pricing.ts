@@ -29,6 +29,9 @@ export interface QuoteLine {
   /** Signed: a discount is negative. */
   amount: MoneyValue
   metadata?: Record<string, unknown>
+  /** NEW-434: a family quote has one line per person. */
+  memberName?: string | null
+  slotNumber?: number
 }
 
 export interface Quote {

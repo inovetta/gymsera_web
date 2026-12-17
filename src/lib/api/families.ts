@@ -5,7 +5,9 @@ import {
 
 export interface CheckoutResult {
   family?: FamilyView
-  payment?: { id: string; status?: string; amount?: string | number; currency?: string; method?: string } | null
+  payment?: { id: string; status?: string; amount?: string | number; currency?: string; method?: string; bankDetails?: Record<string, unknown> | null } | null
+  /** The gym's bank or wallet details, when the server sends them with the checkout. */
+  paymentDetails?: Record<string, unknown> | null
   invoice?: { id: string; invoiceNo?: string; lines?: unknown[] } | null
   activation?: { status?: string; filledMembers?: number }
   paymentRequired?: boolean

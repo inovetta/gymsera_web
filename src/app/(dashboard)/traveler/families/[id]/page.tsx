@@ -43,7 +43,7 @@ function FamilyPage() {
   if (detail.isLoading) body = <Skeleton className="h-40 rounded-xl" />
   else if (draftMode) {
     body = business.isLoading ? <Skeleton className="h-40 rounded-xl" />
-      : option?.familyPlan ? <FamilyBuilder familyId={id} pricingOptionId={option.id} capacity={option.familyPlan.maxMembers ?? option.familyPlan.capacity} currency={option.currency || plan?.currency} />
+      : option?.familyPlan ? <FamilyBuilder familyId={id} pricingOptionId={option.id} capacity={option.familyPlan.maxMembers ?? option.familyPlan.capacity} currency={option.currency || plan?.currency} businessId={businessId} serverMembers={detail.data?.members} onRosterChanged={() => { if (!notLive) detail.refetch() }} />
       : <EmptyState icon={Users} title={famText('myFamily')} description={famText('notAvailable')} />
   } else if (notLive) body = <EmptyState icon={Users} title="Not available yet" description={famText('notAvailable')} />
   else if (detail.isError) body = <ErrorState error={detail.error} what="this family" onRetry={() => detail.refetch()} />
