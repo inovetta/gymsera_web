@@ -83,7 +83,7 @@ function MemberRow({ familyId, member }: { familyId: string; member: FamilyMembe
     refetchInterval: (query) => qrRefreshMs(query.state.data?.expiresIn),
     retry: false,
   })
-  const failure = qr.error ? (familyRouteNotLive(qr.error) ? famText('notAvailable') : resolveApiError(qr.error).message) : error
+  const failure = qr.error ? resolveApiError(qr.error).message : error
   const token = qr.data?.qrCode ?? qr.data?.qrToken ?? null
 
   return (

@@ -13,7 +13,7 @@ import { QuoteBreakdown } from '@/components/features/quote-breakdown'
 import { CheckoutResult, familiesApi } from '@/lib/api/families'
 import { ERROR_COPY_FALLBACK, resolveApiError } from '@/lib/api/error-copy'
 import {
-  famText, FamilyMemberRow, loadSlots, LocalSlot, newKey, notReadySlots, NotReadySlot, RELATIONSHIPS, saveSlots, slotStateText,
+  famText, FamilyMemberRow, newKey, notReadySlots, NotReadySlot, RELATIONSHIPS, slotStateText,
 } from '@/lib/families'
 import { formatDate } from '@/lib/utils'
 
@@ -27,7 +27,7 @@ interface Props {
   capacity: number
   currency?: string
   businessId?: string
-  /** The server's roster (GET /me/families/:id) once that route is live; undefined while it is mocked, then the tab's saved slots are used. */
+  /** The server's roster (GET /me/families/:id). It is the only source of who is in which slot. */
   serverMembers?: FamilyMemberRow[]
   /** Called after an invitation is sent or removed so the roster is read again. */
   onRosterChanged?: () => void
@@ -38,7 +38,6 @@ interface Props {
  * the server's quote for the whole roster, then check out. The server decides roster readiness and every amount.
  */
 export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, businessId, serverMembers, onRosterChanged }: Props) {
-  const [slots, setSlots] = useState<LocalSlot[]>([])
   const [blocked, setBlocked] = useState<NotReadySlot[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [wantQuote, setWantQuote] = useState(false)
@@ -46,8 +45,7 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
   const [done, setDone] = useState<CheckoutResult | null>(null)
   const attempt = useRef<{ quoteId: string; key: string } | null>(null)
 
-  useEffect(() => { setSlots(loadSlots(familyId)) }, [familyId])
-  const update = (next: LocalSlot[]) => { setSlots(next); saveSlots(familyId, next); setBlocked(null); setWantQuote(false); onRosterChanged?.() }
+  const update = () => { setBlocked(null); setWantQuote(false); onRosterChanged?.() }
 
   const quoteQuery = useQuery({
     queryKey: ['family-quote', familyId, pricingOptionId],
@@ -89,16 +87,14 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
     )
   }
 
-  // The server's roster wins once it is live; until then the tab's saved slots (ids and times only) stand in.
+  // The server's roster is the only source of slot state.
   const bySlot = new Map<number, SlotInfo>()
-  if (serverMembers) {
-    for (const m of serverMembers) {
+  {
+    for (const m of serverMembers ?? []) {
       if (typeof m.slotNumber === 'number' && m.slotNumber >= 2 && m.state !== 'REMOVED' && m.state !== 'REPLACED') {
         bySlot.set(m.slotNumber, { invitationId: m.invitationId ?? undefined, state: m.state, label: m.displayName || m.emailMasked || undefined })
       }
     }
-  } else {
-    for (const s of slots) bySlot.set(s.slotNumber, { invitationId: s.invitationId, expiresAt: s.expiresAt })
   }
   const blockedBySlot = new Map((blocked ?? []).map((b) => [b.slotNumber, b.state]))
   const open = Array.from({ length: Math.max(0, capacity - 1) }, (_, i) => i + 2)
@@ -117,8 +113,8 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
             familyId={familyId}
             invited={bySlot.get(n)}
             blockedState={blockedBySlot.get(n)}
-            onInvited={(s) => update([...slots.filter((x) => x.slotNumber !== n), s])}
-            onRemoved={() => update(slots.filter((x) => x.slotNumber !== n))}
+            onInvited={update}
+            onRemoved={update}
           />
         ))}
       </ol>
@@ -168,7 +164,7 @@ function SlotRow({ slotNumber, familyId, invited, blockedState, onInvited, onRem
   familyId: string
   invited?: SlotInfo
   blockedState?: string
-  onInvited: (s: LocalSlot) => void
+  onInvited: () => void
   onRemoved: () => void
 }) {
   const [email, setEmail] = useState('')
@@ -177,9 +173,9 @@ function SlotRow({ slotNumber, familyId, invited, blockedState, onInvited, onRem
 
   const invite = useMutation({
     mutationFn: () => familiesApi.invite(familyId, { slotNumber, email: email.trim(), relationship }),
-    onSuccess: (res) => {
+    onSuccess: () => {
       setError(null); setEmail('')
-      onInvited({ slotNumber, invitationId: res.invitationId, relationship, expiresAt: res.expiresAt })
+      onInvited()
     },
     onError: (err) => setError(resolveApiError(err).message),
   })

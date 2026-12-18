@@ -61,16 +61,18 @@ export const familiesApi = {
     return data?.data
   },
 
-  // ── In the contract (§4, §5) but not registered on the server branch yet: used behind this layer, tested with mocks ──
+  // ── Live (c51fa82): payer reads and the member QR ──
 
   listFamilies: async (): Promise<FamilyView[]> => {
     const { data } = await apiClient.get('/me/families')
-    return data?.data?.families ?? []
+    const rows = (data?.data?.families ?? []) as FamilyView[]
+    return rows.map((f) => ({ ...f, id: f.id ?? f.familyId }))
   },
 
   getFamily: async (familyId: string): Promise<FamilyDetail> => {
     const { data } = await apiClient.get(`/me/families/${familyId}`)
-    return { family: data?.data?.family, members: (data?.data?.members ?? []) as FamilyMemberRow[], allowedActions: data?.data?.allowedActions }
+    const family = data?.data?.family as FamilyView
+    return { family, members: (data?.data?.members ?? []) as FamilyMemberRow[], allowedActions: family?.allowedActions ?? data?.data?.allowedActions }
   },
 
   getQr: async (familyId: string, memberId: string): Promise<{ memberId?: string; memberName?: string; qrToken?: string; qrCode?: string; expiresIn?: number }> => {
@@ -78,6 +80,7 @@ export const familiesApi = {
     return data?.data
   },
 
+  // Still Planned on the server (cancel, renew, freeze, refund, replace member): mocked in tests, 404/501 reads as "not available yet".
   cancel: async (familyId: string, reason: string): Promise<{ state?: string }> => {
     const { data } = await apiClient.post(`/me/families/${familyId}/cancel`, { reason })
     return data?.data

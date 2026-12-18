@@ -55,11 +55,25 @@ export interface FamilyMemberRow {
   allowedActions?: Partial<Record<'qr' | 'remove' | 'invite', ActionFlag>>
 }
 
+/** GET /me/families lists unpaid drafts as {familyId,state,isDraft,branchId,businessId,familyPlanId,membershipPlanId,pricingOptionId,memberCount,createdAt,allowedActions}. GET /me/families/:id returns {id,state,planName,...}. `id` is filled from `familyId`. */
 export interface FamilyView {
   id?: string
+  familyId?: string
   state: string
+  isDraft?: boolean
   planName?: string
   branchName?: string
+  branchId?: string
+  businessId?: string
+  familyPlanId?: string
+  membershipPlanId?: string
+  pricingOptionId?: string
+  primarySubscriptionId?: string | null
+  paymentId?: string | null
+  invoiceId?: string | null
+  memberCount?: number
+  createdAt?: string
+  allowedActions?: Partial<Record<'invite' | 'cancel' | 'activate', ActionFlag>>
   [k: string]: unknown
 }
 
@@ -118,23 +132,6 @@ export function newKey(): string {
 
 export const RELATIONSHIPS = ['SPOUSE', 'CHILD', 'PARENT', 'SIBLING', 'OTHER'] as const
 
-// ── Local draft roster (no read route for a draft yet): ids and times only, never an email ──
-
-export interface LocalSlot { slotNumber: number; invitationId: string; relationship: string; expiresAt: string }
-const slotKey = (familyId: string) => `gymsera_family_slots_${familyId}`
-
-export function loadSlots(familyId: string): LocalSlot[] {
-  if (typeof window === 'undefined') return []
-  try {
-    const v = JSON.parse(window.sessionStorage.getItem(slotKey(familyId)) || '[]')
-    return Array.isArray(v) ? v : []
-  } catch { return [] }
-}
-export function saveSlots(familyId: string, slots: LocalSlot[]): void {
-  if (typeof window === 'undefined') return
-  try { window.sessionStorage.setItem(slotKey(familyId), JSON.stringify(slots)) } catch { /* private mode */ }
-}
-
 // ── Copy: the same { en, ur, ar } table shape as src/lib/api/error-copy.ts. ur and ar NEED NATIVE-SPEAKER REVIEW. ──
 
 type Entry = Record<Locale, string>
@@ -175,6 +172,7 @@ export const FAMILY_COPY = {
   sendReceipt: { en: "I've paid, upload receipt", ur: 'میں نے ادائیگی کر دی، رسید اپ لوڈ کریں', ar: 'لقد دفعت، ارفع الإيصال' },
   receiptSent: { en: 'Receipt sent. The host is checking your transfer.', ur: 'رسید بھیج دی گئی۔ میزبان آپ کی منتقلی چیک کر رہا ہے۔', ar: 'تم إرسال الإيصال. يتحقق المضيف من تحويلك.' },
   viewPayments: { en: 'View my payments', ur: 'میری ادائیگیاں دیکھیں', ar: 'عرض مدفوعاتي' },
+  draft: { en: 'Draft', ur: 'مسودہ', ar: 'مسودة' },
   notAvailable: { en: 'This part of family plans is not available yet.', ur: 'فیملی پلانز کا یہ حصہ ابھی دستیاب نہیں ہے۔', ar: 'هذا الجزء من خطط العائلة غير متاح بعد.' },
   members: { en: 'Members', ur: 'اراکین', ar: 'الأعضاء' },
   showQr: { en: 'Show QR', ur: 'کیو آر دکھائیں', ar: 'عرض رمز QR' },

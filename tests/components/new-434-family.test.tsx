@@ -93,21 +93,27 @@ describe('invite, remove, quote, checkout', () => {
     expect(screen.queryByTestId('family-slot-4')).toBeNull()
   })
 
-  it('invites by verified email only, with the slot and relationship, then can remove the pending invitation', async () => {
-    builder()
+  it('invites by verified email only, with the slot and relationship, and asks for the roster again', async () => {
+    const changed = vi.fn()
+    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} currency="PKR" serverMembers={[]} onRosterChanged={changed} />)
     const slot = screen.getByTestId('family-slot-2')
     expect(slot.querySelector('input[type="tel"]')).toBeNull()
     fireEvent.change(slot.querySelector('input')!, { target: { value: ' sam@example.com ' } })
     fireEvent.click(slot.querySelector('button[type="submit"]')!)
     await waitFor(() => expect(invite).toHaveBeenCalledWith('fam-1', { slotNumber: 2, email: 'sam@example.com', relationship: 'SPOUSE' }))
     expect(Object.keys(invite.mock.calls[0][1] as object).sort()).toEqual(['email', 'relationship', 'slotNumber'])
-    await screen.findByTestId('family-slot-2-state')
-    // the address is not kept or shown after sending
+    await waitFor(() => expect(changed).toHaveBeenCalled())
+    // the address is not kept or shown after sending, and nothing is saved in the browser
     expect(document.body.textContent).not.toContain('sam@example.com')
-    expect(window.sessionStorage.getItem('gymsera_family_slots_fam-1')).not.toContain('sam@example.com')
+    expect(window.sessionStorage.length).toBe(0)
+  })
+
+  it('a pending invitation from the server roster can be removed', async () => {
+    const changed = vi.fn()
+    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} serverMembers={[{ familyMemberId: 'm2', slotNumber: 2, state: 'INVITED', invitationId: 'i-1', emailMasked: 's***@example.com' }]} onRosterChanged={changed} />)
     fireEvent.click(screen.getByRole('button', { name: 'Remove invitation' }))
     await waitFor(() => expect(remove).toHaveBeenCalledWith('fam-1', 'i-1'))
-    await waitFor(() => expect(screen.getByTestId('family-slot-2').querySelector('input')).toBeTruthy())
+    await waitFor(() => expect(changed).toHaveBeenCalled())
   })
 
   it('does not send an invalid email', () => {
@@ -198,12 +204,6 @@ describe('server roster, payment and quote names', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove invitation' }))
     await waitFor(() => expect(remove).toHaveBeenCalledWith('fam-1', 'srv-inv'))
     await waitFor(() => expect(changed).toHaveBeenCalled())
-  })
-
-  it('ignores the saved slots when the server roster is present', () => {
-    window.sessionStorage.setItem('gymsera_family_slots_fam-1', JSON.stringify([{ slotNumber: 2, invitationId: 'old', relationship: 'SPOUSE', expiresAt: '2099-01-01T00:00:00Z' }]))
-    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} serverMembers={[]} />)
-    expect(screen.getByTestId('family-slot-2').querySelector('input')).toBeTruthy()
   })
 
   it('shows memberName and slot on the quote lines', async () => {
@@ -314,7 +314,7 @@ describe('invitee', () => {
   })
 })
 
-describe('My family (routes not registered yet are mocked)', () => {
+describe('My family (reads are live; cancel is still mocked)', () => {
   const detail = (over: any = {}) => ({
     family: { state: 'ACTIVE', planName: 'Gold' },
     members: [{ familyMemberId: 'fm1', displayName: 'Payer', state: 'ACTIVE', status: 'ACTIVE', allowedActions: { qr: { allowed: true } } },
@@ -362,17 +362,45 @@ describe('My family (routes not registered yet are mocked)', () => {
     expect(screen.queryByTestId('family-cancel-open')).toBeNull()
   })
 
-  it('QR on a route that is not live says "not available yet"', async () => {
-    vi.spyOn(familiesApi, 'getQr').mockRejectedValue({ response: { status: 404, data: { error: { code: 'not_found' } } } })
+  it('a QR refusal from the server is shown as its plain message', async () => {
+    vi.spyOn(familiesApi, 'getQr').mockRejectedValue({ response: { status: 409, data: { error: { code: 'qr_member_inactive' } } } })
     wrap(<FamilyView familyId="fam-1" detail={detail() as any} onChanged={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
-    expect((await screen.findByRole('alert')).textContent).toBe(FAMILY_COPY.notAvailable.en)
+    expect((await screen.findByRole('alert')).textContent).toBe(ERROR_COPY_FALLBACK.qr_member_inactive.en)
   })
 
-  it('the list page says "not available yet" until GET /me/families exists', async () => {
-    vi.spyOn(familiesApi, 'listFamilies').mockRejectedValue({ response: { status: 404, data: { error: { code: 'not_found' } } } })
+  it('cancel is still Planned: a 404 reads as "not available yet"', async () => {
+    vi.spyOn(familiesApi, 'cancel').mockRejectedValue({ response: { status: 404, data: { error: { code: 'not_found' } } } })
+    wrap(<FamilyView familyId="fam-1" detail={detail() as any} onChanged={vi.fn()} />)
+    fireEvent.click(screen.getByTestId('family-cancel-open'))
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'moving away' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel the family' }))
+    expect((await screen.findByText(FAMILY_COPY.notAvailable.en))).toBeTruthy()
+  })
+
+  it('GET /me/families reads the real draft rows and fills id from familyId', async () => {
+    const apiClient = (await import('@/lib/api/client')).default
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { data: { families: [{ familyId: 'fam-9', state: 'PENDING', isDraft: true, branchId: 'br', businessId: 'biz', familyPlanId: 'fp', membershipPlanId: 'mp', pricingOptionId: 'opt-f', memberCount: 1, createdAt: 'x', allowedActions: {} }] } } } as any)
+    const rows = await familiesApi.listFamilies()
+    expect(get).toHaveBeenCalledWith('/me/families')
+    expect(rows[0]).toMatchObject({ id: 'fam-9', isDraft: true, businessId: 'biz', membershipPlanId: 'mp', pricingOptionId: 'opt-f' })
+  })
+
+  it('GET /me/families/:id reads family, members and the family allowedActions', async () => {
+    const apiClient = (await import('@/lib/api/client')).default
+    vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { data: { family: { id: 'fam-9', state: 'PENDING', planName: 'Gold', pricingOptionId: 'opt-f', branchId: 'br', allowedActions: { cancel: { allowed: false, reasonCode: 'x' } } }, members: [{ familyMemberId: 'm2', slotNumber: 2, state: 'INVITED', relationship: 'SPOUSE', invitationId: 'i-1', emailMasked: 's***@e.com', allowedActions: {} }] } } } as any)
+    const d = await familiesApi.getFamily('fam-9')
+    expect(d.family.planName).toBe('Gold')
+    expect(d.members[0].invitationId).toBe('i-1')
+    expect(d.allowedActions?.cancel?.allowed).toBe(false)
+  })
+
+  it('the list page shows a draft row with its member count', async () => {
+    vi.spyOn(familiesApi, 'listFamilies').mockResolvedValue([{ id: 'fam-9', familyId: 'fam-9', state: 'PENDING', isDraft: true, memberCount: 2 }] as any)
     wrap(<FamiliesPage />)
-    expect(await screen.findByText('Not available yet')).toBeTruthy()
+    const row = await screen.findByTestId('family-fam-9')
+    expect(row.textContent).toContain('Draft')
+    expect(row.querySelector('a')!.getAttribute('href')).toBe('/traveler/families/fam-9')
   })
 })
 
