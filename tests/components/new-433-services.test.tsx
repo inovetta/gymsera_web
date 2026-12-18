@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ServicesSection } from '@/components/features/services-section'
 import PaymentsPage from '@/app/(dashboard)/payments/page'
 import MyServicesPage from '@/app/(dashboard)/my-services/page'
-import { servicesApi, isRouteNotLive } from '@/lib/api/services'
+import { servicesApi } from '@/lib/api/services'
 import { meApi } from '@/lib/api/me'
 import { ERROR_COPY_FALLBACK } from '@/lib/api/error-copy'
 import { readServiceQuote } from '@/lib/services'
@@ -250,7 +250,7 @@ describe('payment rows', () => {
   })
 })
 
-describe('My services (GET /me/services and /:id are live; renew stays mocked)', () => {
+describe('My services (all member routes are live)', () => {
   const real = (over: any = {}) => ({ id: 'p1', userId: 'u1', branchId: 'b', serviceId: 's', optionId: 'o', trainerId: null, trainerName: null, status: 'ACTIVE', amount: '9000.00', currency: 'PKR', periodStart: null, periodEnd: null, remainingSessions: 4, serviceName: 'PT', optionName: '10 sessions', createdAt: 'x', updatedAt: 'x',
     allowedActions: { view: { allowed: true, reasonCode: null }, renew: { allowed: true, reasonCode: null } }, ...over })
 
@@ -295,11 +295,41 @@ describe('My services (GET /me/services and /:id are live; renew stays mocked)',
     expect(screen.queryByRole('button', { name: /cancel/i })).toBeNull()
   })
 
-  it('route-not-live detection leaves a real service_purchase_not_found alone', () => {
-    expect(isRouteNotLive({ response: { status: 404, data: { error: { code: 'not_found' } } } })).toBe(true)
-    expect(isRouteNotLive({ response: { status: 501 } })).toBe(true)
-    expect(isRouteNotLive({ response: { status: 404, data: { error: { code: 'service_purchase_not_found' } } } })).toBe(false)
-    expect(isRouteNotLive({ response: { status: 500 } })).toBe(false)
-    expect(isRouteNotLive(new Error('network'))).toBe(false)
+  it('renewQuote posts {optionId} and renew posts {quoteId,idempotencyKey}, returning the top-level quoteId', async () => {
+    const apiClient = (await import('@/lib/api/client')).default
+    const post = vi.spyOn(apiClient, 'post')
+      .mockResolvedValueOnce({ data: { data: { quoteId: 'rq1', purchaseId: 'p1', expiresAt: 'x', durationLabel: '1 month', effectiveMonthly: '9000.00', quantity: 1, currency: 'PKR', lines: [{ type: 'SERVICE', description: 'PT', quantity: 1, unitAmount: '9000.00', amount: '9000.00' }], subtotal: '9000.00', discountTotal: '0.00', taxLine: null, total: '9000.00' } } } as any)
+      .mockResolvedValueOnce({ data: { data: { quoteId: 'rq1', purchase: real({ id: 'p9', status: 'PENDING', branchName: 'Main' }), payment: null, invoice: null, paymentRequired: true } } } as any)
+    const q = await servicesApi.renewQuote('p1', 'o')
+    expect(post).toHaveBeenNthCalledWith(1, '/me/services/p1/renew-quote', { optionId: 'o' })
+    expect(q.quoteId).toBe('rq1')
+    expect(q.total).toBeTruthy()
+    const r = await servicesApi.renew('p1', { quoteId: 'rq1', idempotencyKey: 'k1' })
+    expect(post).toHaveBeenNthCalledWith(2, '/me/services/p1/renew', { quoteId: 'rq1', idempotencyKey: 'k1' })
+    expect(r.quoteId).toBe('rq1')
+    expect(r.purchase.id).toBe('p9')
+    expect(r.paymentRequired).toBe(true)
   })
+
+  it('the Renew dialog quotes, submits once with a key, and shows the pending purchase', async () => {
+    vi.spyOn(servicesApi, 'listMine').mockResolvedValue({ purchases: [real()] } as any)
+    const apiClient = (await import('@/lib/api/client')).default
+    const post = vi.spyOn(apiClient, 'post')
+      .mockResolvedValueOnce({ data: { data: { quoteId: 'rq1', purchaseId: 'p1', currency: 'PKR', lines: [{ type: 'SERVICE', description: 'PT', quantity: 1, unitAmount: '9000.00', amount: '9000.00' }], subtotal: '9000.00', discountTotal: '0.00', taxLine: null, total: '9000.00' } } } as any)
+      .mockResolvedValueOnce({ data: { data: { quoteId: 'rq1', purchase: real({ id: 'p9', status: 'PENDING', branchName: 'Main' }), payment: null, invoice: null, paymentRequired: true } } } as any)
+    wrap(<MyServicesPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Renew' }))
+    await screen.findByTestId('quote-total')
+    fireEvent.click(screen.getByRole('button', { name: /request renewal/i }))
+    await screen.findByTestId('service-pending')
+    expect(post).toHaveBeenCalledTimes(2)
+    expect((post.mock.calls[1][1] as any).idempotencyKey).toBeTruthy()
+  })
+
+  it('a not-renewable purchase shows the plain refusal', async () => {
+    const { resolveApiError } = await import('@/lib/api/error-copy')
+    const e = resolveApiError({ response: { status: 409, data: { error: { code: 'service_purchase_not_renewable' } } } })
+    expect(e.message).toMatch(/cannot be renewed/i)
+  })
+
 })

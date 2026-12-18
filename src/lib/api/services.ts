@@ -17,20 +17,6 @@ export interface ServicePurchaseResult {
 
 export interface Pagination { page: number; limit: number; total: number }
 
-/**
- * A route that is contracted but not built yet answers 404 (no `service_purchase_not_found` code) or 501.
- * The screen then says "not available yet" instead of an error. A 404 carrying `service_purchase_not_found`
- * is a real answer for a real route and is not treated as "not live".
- */
-export function isRouteNotLive(error: unknown): boolean {
-  const res = (error as { response?: { status?: number; data?: { code?: string; error?: { code?: string } } } })?.response
-  if (!res) return false
-  if (res.status === 501) return true
-  if (res.status !== 404) return false
-  const code = res.data?.error?.code || res.data?.code
-  return code !== 'service_purchase_not_found'
-}
-
 export const servicesApi = {
   /** Live. Needs a signed-in member: the server authenticates this route. */
   list: async (branchId: string): Promise<{ services: ServiceOffer[]; pagination?: Pagination }> => {
@@ -63,13 +49,13 @@ export const servicesApi = {
     return { purchase, invoice: purchase?.invoice ?? data?.data?.invoice ?? null }
   },
 
-  // ── Still Planned (responses incomplete): kept behind this layer and mocked in tests. ──
-
+  /** Live (52e7c3f): body {optionId}; same quote fields as /services/quote plus purchaseId. */
   renewQuote: async (purchaseId: string, optionId: string): Promise<Quote> => {
     const { data } = await apiClient.post(`/me/services/${purchaseId}/renew-quote`, { optionId })
     return readServiceQuote(data?.data)
   },
 
+  /** Live (52e7c3f): body {quoteId, idempotencyKey}; returns {quoteId, purchase, payment, invoice, paymentRequired}. */
   renew: async (purchaseId: string, body: { quoteId: string; idempotencyKey: string }): Promise<ServicePurchaseResult> => {
     const { data } = await apiClient.post(`/me/services/${purchaseId}/renew`, body)
     return { quoteId: data?.data?.quoteId, purchase: data?.data?.purchase, paymentRequired: data?.data?.paymentRequired !== false }

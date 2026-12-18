@@ -404,6 +404,12 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
     ar: 'تعذّر العثور على عملية شراء هذه الخدمة.',
     action: 'none',
   },
+  service_purchase_not_renewable: {
+    en: 'This service cannot be renewed right now. Only an active service can be renewed.',
+    ur: 'اس سروس کی تجدید ابھی نہیں ہو سکتی۔ صرف فعال سروس کی تجدید ہو سکتی ہے۔',
+    ar: 'لا يمكن تجديد هذه الخدمة الآن. يمكن تجديد الخدمة النشطة فقط.',
+    action: 'none',
+  },
   service_not_found: {
     en: 'This service could not be found. It may no longer be offered.',
     ur: 'یہ سروس نہیں ملی۔ ہو سکتا ہے اب پیش نہ کی جا رہی ہو۔',

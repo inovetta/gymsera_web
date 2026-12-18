@@ -121,5 +121,4 @@ export const serviceTypeLabel = (t: string): string =>
 export const SERVICE_COPY = {
   payAtReception: "There is no online payment for services. Pay at the gym's reception to activate it.",
   pendingTitle: 'Request sent',
-  notYet: 'My services is not available yet. It will appear here once the gym platform enables it.',
 } as const

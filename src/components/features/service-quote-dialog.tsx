@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { ErrorState } from '@/components/features/error-state'
 import { QuoteBreakdown } from '@/components/features/quote-breakdown'
 import { ERROR_COPY_FALLBACK, resolveApiError } from '@/lib/api/error-copy'
-import { isRouteNotLive, ServicePurchaseResult } from '@/lib/api/services'
+import { ServicePurchaseResult } from '@/lib/api/services'
 import { Quote } from '@/lib/pricing'
 import { newIdempotencyKey, SERVICE_COPY } from '@/lib/services'
 
@@ -42,7 +42,6 @@ export function ServiceQuoteDialog({ open, onOpenChange, title, summary, queryKe
   const [done, setDone] = useState<ServicePurchaseResult | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [priceChanged, setPriceChanged] = useState(false)
-  const [notLive, setNotLive] = useState(false)
 
   useEffect(() => {
     if (open) return
@@ -50,7 +49,6 @@ export function ServiceQuoteDialog({ open, onOpenChange, title, summary, queryKe
     setDone(null)
     setFormError(null)
     setPriceChanged(false)
-    setNotLive(false)
   }, [open, ...queryKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const quoteQuery = useQuery({
@@ -63,7 +61,6 @@ export function ServiceQuoteDialog({ open, onOpenChange, title, summary, queryKe
     refetchOnWindowFocus: false,
   })
   const quote = quoteQuery.data
-  const quoteNotLive = quoteQuery.isError && isRouteNotLive(quoteQuery.error)
 
   const request = useMutation({
     mutationFn: async () => {
@@ -79,7 +76,6 @@ export function ServiceQuoteDialog({ open, onOpenChange, title, summary, queryKe
       setPriceChanged(false)
     },
     onError: (err) => {
-      if (isRouteNotLive(err)) { setNotLive(true); return }
       const e = resolveApiError(err)
       if (e.code && QUOTE_CHANGED_CODES.includes(e.code)) {
         attempt.current = null // a new quote is a new attempt
@@ -115,8 +111,6 @@ export function ServiceQuoteDialog({ open, onOpenChange, title, summary, queryKe
             )}
             {purchase?.status && <p className="text-xs text-muted-foreground">Status: {purchase.status}</p>}
           </div>
-        ) : notLive || quoteNotLive ? (
-          <p className="py-2 text-sm text-muted-foreground" data-testid="service-not-available">{SERVICE_COPY.notYet}</p>
         ) : (
           <div className="space-y-4 py-2">
             <div className="bg-muted rounded-xl p-4 space-y-2">
@@ -151,8 +145,6 @@ export function ServiceQuoteDialog({ open, onOpenChange, title, summary, queryKe
             <Button className="w-full" onClick={() => { onOpenChange(false); router.push('/payments') }}>
               View my payments
             </Button>
-          ) : notLive || quoteNotLive ? (
-            <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
           ) : (
             <>
               <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
