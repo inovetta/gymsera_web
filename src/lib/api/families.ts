@@ -5,10 +5,11 @@ import {
 
 export interface CheckoutResult {
   family?: FamilyView
+  primarySubscription?: { id: string } | null
   payment?: { id: string; status?: string; amount?: string | number; currency?: string; method?: string; bankDetails?: Record<string, unknown> | null } | null
   /** The gym's bank or wallet details, when the server sends them with the checkout. */
   paymentDetails?: Record<string, unknown> | null
-  invoice?: { id: string; invoiceNo?: string; lines?: unknown[] } | null
+  invoice?: { id: string; invoiceNo?: string; totalAmount?: string | number; lines?: unknown[] } | null
   activation?: { status?: string; filledMembers?: number }
   paymentRequired?: boolean
 }
@@ -72,11 +73,6 @@ export const familiesApi = {
 
   getQr: async (familyId: string, memberId: string): Promise<{ memberId: string; memberName?: string; qrToken: string }> => {
     const { data } = await apiClient.get(`/me/families/${familyId}/members/${memberId}/qr`)
-    return data?.data
-  },
-
-  regenerateQr: async (familyId: string, memberId: string): Promise<{ memberId: string; qrToken?: string }> => {
-    const { data } = await apiClient.post(`/me/families/${familyId}/members/${memberId}/qr/regenerate`, {})
     return data?.data
   },
 

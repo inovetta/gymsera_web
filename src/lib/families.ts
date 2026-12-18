@@ -52,7 +52,7 @@ export interface FamilyMemberRow {
   status?: string
   branchId?: string
   slotNumber?: number
-  allowedActions?: Partial<Record<'qr' | 'regenerateQr' | 'remove' | 'invite', ActionFlag>>
+  allowedActions?: Partial<Record<'qr' | 'remove' | 'invite', ActionFlag>>
 }
 
 export interface FamilyView {
@@ -178,8 +178,6 @@ export const FAMILY_COPY = {
   notAvailable: { en: 'This part of family plans is not available yet.', ur: 'فیملی پلانز کا یہ حصہ ابھی دستیاب نہیں ہے۔', ar: 'هذا الجزء من خطط العائلة غير متاح بعد.' },
   members: { en: 'Members', ur: 'اراکین', ar: 'الأعضاء' },
   showQr: { en: 'Show QR', ur: 'کیو آر دکھائیں', ar: 'عرض رمز QR' },
-  regenerateQr: { en: 'New QR code', ur: 'نیا کیو آر کوڈ', ar: 'رمز QR جديد' },
-  regenerateWarn: { en: 'The old code stops working at once.', ur: 'پرانا کوڈ فوراً کام کرنا بند کر دے گا۔', ar: 'سيتوقف الرمز القديم عن العمل فورًا.' },
   cancelFamily: { en: 'Cancel family', ur: 'فیملی منسوخ کریں', ar: 'إلغاء العائلة' },
   cancelReason: { en: 'Reason', ur: 'وجہ', ar: 'السبب' },
   cancelWarn: { en: 'This cancels the whole family and every member’s membership. Refunds, if any, are decided by the gym.', ur: 'اس سے پوری فیملی اور ہر رکن کی رکنیت منسوخ ہو جاتی ہے۔ رقم کی واپسی کا فیصلہ جم کرتا ہے۔', ar: 'يؤدي هذا إلى إلغاء العائلة كلها واشتراك كل عضو. ويقرر النادي أي استرداد.' },

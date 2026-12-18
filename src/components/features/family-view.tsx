@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { QrCode } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,7 @@ import { famText, FamilyDetail, FamilyMemberRow, familyRouteNotLive } from '@/li
 
 /**
  * NEW-434: "My family" once the family exists: members, one QR per person (each QR belongs to exactly one person),
- * regenerate, and cancel the whole family. State and every permission come from the server's `allowedActions`.
+ * and cancel the whole family. State and every permission come from the server's `allowedActions`.
  */
 export function FamilyView({ familyId, detail, onChanged }: { familyId: string; detail: FamilyDetail; onChanged: () => void }) {
   const [cancelling, setCancelling] = useState(false)
@@ -63,25 +63,23 @@ export function FamilyView({ familyId, detail, onChanged }: { familyId: string; 
   )
 }
 
+const QR_REFRESH_MS = 50_000
+
 function MemberRow({ familyId, member }: { familyId: string; member: FamilyMemberRow }) {
-  const [token, setToken] = useState<string | null>(null)
+  const [shown, setShown] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const fail = (err: unknown) => setError(familyRouteNotLive(err) ? famText('notAvailable') : resolveApiError(err).message)
-
-  const show = useMutation({
-    mutationFn: () => familiesApi.getQr(familyId, member.familyMemberId),
-    onSuccess: (r) => { setToken(r.qrToken); setError(null) },
-    onError: fail,
-  })
-  const regenerate = useMutation({
-    mutationFn: () => familiesApi.regenerateQr(familyId, member.familyMemberId),
-    onSuccess: (r) => { setToken(r.qrToken ?? null); setError(null) },
-    onError: fail,
-  })
-
-  // The server decides who may see or regenerate a code; when it sends no flag the buttons simply are not offered.
   const canQr = member.allowedActions?.qr?.allowed === true
-  const canRegen = member.allowedActions?.regenerateQr?.allowed === true
+
+  // The code rotates about every 60 seconds (same as the member QR), so while it is on screen we ask again a little earlier.
+  const qr = useQuery({
+    queryKey: ['family-qr', familyId, member.familyMemberId],
+    queryFn: () => familiesApi.getQr(familyId, member.familyMemberId),
+    enabled: shown && canQr,
+    refetchInterval: QR_REFRESH_MS,
+    retry: false,
+  })
+  const failure = qr.error ? (familyRouteNotLive(qr.error) ? famText('notAvailable') : resolveApiError(qr.error).message) : error
+  const token = qr.data?.qrToken ?? null
 
   return (
     <li className="rounded-xl border bg-white p-4 space-y-3" data-testid={`family-member-${member.familyMemberId}`}>
@@ -92,15 +90,13 @@ function MemberRow({ familyId, member }: { familyId: string; member: FamilyMembe
         </div>
         <Badge variant="secondary" className="text-xs">{member.status || member.state}</Badge>
       </div>
-      {(canQr || canRegen) && (
+      {canQr && !shown && (
         <div className="flex flex-wrap gap-2">
-          {canQr && <Button size="sm" variant="outline" className="gap-1" loading={show.isPending} onClick={() => show.mutate()}><QrCode className="h-3.5 w-3.5" aria-hidden="true" />{famText('showQr')}</Button>}
-          {canRegen && <Button size="sm" variant="outline" loading={regenerate.isPending} onClick={() => regenerate.mutate()}>{famText('regenerateQr')}</Button>}
+          <Button size="sm" variant="outline" className="gap-1" onClick={() => { setError(null); setShown(true) }}><QrCode className="h-3.5 w-3.5" aria-hidden="true" />{famText('showQr')}</Button>
         </div>
       )}
-      {canRegen && <p className="text-xs text-muted-foreground">{famText('regenerateWarn')}</p>}
       {token && <QRCodeDisplay qrCode={token} memberName={member.displayName} />}
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      {failure && <p role="alert" className="text-xs text-destructive">{failure}</p>}
     </li>
   )
 }

@@ -300,27 +300,33 @@ describe('invitee', () => {
 describe('My family (routes not registered yet are mocked)', () => {
   const detail = (over: any = {}) => ({
     family: { state: 'ACTIVE', planName: 'Gold' },
-    members: [{ familyMemberId: 'fm1', displayName: 'Payer', state: 'ACTIVE', status: 'ACTIVE', allowedActions: { qr: { allowed: true }, regenerateQr: { allowed: true } } },
+    members: [{ familyMemberId: 'fm1', displayName: 'Payer', state: 'ACTIVE', status: 'ACTIVE', allowedActions: { qr: { allowed: true } } },
               { familyMemberId: 'fm2', displayName: 'Sam', state: 'ACTIVE', status: 'ACTIVE', allowedActions: { qr: { allowed: false } } }],
     allowedActions: { cancel: { allowed: true } }, ...over,
   })
 
-  it('shows members, a per-member QR and regenerate only where the server allows, and cancel', async () => {
+  it('shows members, a per-member QR only where the server allows, and cancel', async () => {
     const getQr = vi.spyOn(familiesApi, 'getQr').mockResolvedValue({ memberId: 'fm1', qrToken: 'tok-1' })
-    const regen = vi.spyOn(familiesApi, 'regenerateQr').mockResolvedValue({ memberId: 'fm1', qrToken: 'tok-2' })
     const cancel = vi.spyOn(familiesApi, 'cancel').mockResolvedValue({ state: 'CANCELLED' })
     const changed = vi.fn()
     wrap(<FamilyView familyId="fam-1" detail={detail() as any} onChanged={changed} />)
     expect(screen.getByTestId('family-member-fm2').querySelector('button')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
     await waitFor(() => expect(getQr).toHaveBeenCalledWith('fam-1', 'fm1'))
-    fireEvent.click(screen.getByRole('button', { name: 'New QR code' }))
-    await waitFor(() => expect(regen).toHaveBeenCalledWith('fam-1', 'fm1'))
     fireEvent.click(screen.getByTestId('family-cancel-open'))
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'moving away' } })
     fireEvent.click(screen.getByRole('button', { name: 'Cancel the family' }))
     await waitFor(() => expect(cancel).toHaveBeenCalledWith('fam-1', 'moving away'))
     await waitFor(() => expect(changed).toHaveBeenCalled())
+  })
+
+  it('shows the QR from the member route, has no regenerate button, and keeps refreshing it', async () => {
+    const getQr = vi.spyOn(familiesApi, 'getQr').mockResolvedValue({ memberId: 'fm1', qrToken: 'tok-1' })
+    wrap(<FamilyView familyId="fam-1" detail={detail() as any} onChanged={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: /new qr code/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
+    await waitFor(() => expect(getQr).toHaveBeenCalledTimes(1))
+    expect((familiesApi as any).regenerateQr).toBeUndefined()
   })
 
   it('hides cancel when the server does not allow it', () => {
