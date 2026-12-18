@@ -81,8 +81,8 @@ export const familiesApi = {
     return data?.data
   },
 
-  // Still Planned on the server (cancel, renew, freeze, refund, replace member): mocked in tests, 404/501 reads as "not available yet".
-  cancel: async (familyId: string, reason: string): Promise<{ state?: string }> => {
+  /** Live (ec1c03c): body {reason} (10-500 chars); 200 {familyId,state:"CANCELLED"}; 403 member_cancel_not_allowed once the payment is collected. */
+  cancel: async (familyId: string, reason: string): Promise<{ familyId?: string; state?: string }> => {
     const { data } = await apiClient.post(`/me/families/${familyId}/cancel`, { reason })
     return data?.data
   },

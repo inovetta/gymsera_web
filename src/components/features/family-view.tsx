@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { QRCodeDisplay } from '@/components/features/qr-code-display'
 import { familiesApi } from '@/lib/api/families'
 import { resolveApiError } from '@/lib/api/error-copy'
-import { FAMILY_COPY, famText, FamilyView as FamilyViewRow, FamilyDetail, FamilyMemberRow, familyRouteNotLive } from '@/lib/families'
+import { FAMILY_COPY, famText, FamilyView as FamilyViewRow, FamilyDetail, FamilyMemberRow } from '@/lib/families'
 
 /**
  * NEW-434: "My family" once the family exists: members, one QR per person (each QR belongs to exactly one person),
@@ -23,7 +23,7 @@ export function FamilyView({ familyId, detail, onChanged }: { familyId: string; 
   const cancel = useMutation({
     mutationFn: () => familiesApi.cancel(familyId, reason.trim()),
     onSuccess: () => { setCancelling(false); setNotice(null); onChanged() },
-    onError: (err) => setNotice(familyRouteNotLive(err) ? famText('notAvailable') : resolveApiError(err).message),
+    onError: (err) => setNotice(resolveApiError(err).message),
   })
   const canCancel = detail.allowedActions?.cancel?.allowed === true
 
@@ -47,12 +47,12 @@ export function FamilyView({ familyId, detail, onChanged }: { familyId: string; 
             <Button variant="outline" onClick={() => setCancelling(true)} data-testid="family-cancel-open">{famText('cancelFamily')}</Button>
           ) : (
             <div className="space-y-3" data-testid="family-cancel-form">
-              <p className="text-sm text-muted-foreground">{famText('cancelWarn')}</p>
+              <p className="text-sm text-muted-foreground">{famText('cancelWarn')} {famText('cancelMin')}</p>
               <label className="text-sm font-medium" htmlFor="family-cancel-reason">{famText('cancelReason')}</label>
-              <Textarea id="family-cancel-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <Textarea id="family-cancel-reason" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
               <div className="flex gap-2">
                 <Button variant="outline" onClick={() => setCancelling(false)}>{famText('keep')}</Button>
-                <Button variant="destructive" loading={cancel.isPending} disabled={reason.trim().length === 0} onClick={() => cancel.mutate()}>{famText('confirmCancel')}</Button>
+                <Button variant="destructive" loading={cancel.isPending} disabled={reason.trim().length < 10} onClick={() => cancel.mutate()}>{famText('confirmCancel')}</Button>
               </div>
             </div>
           )}

@@ -119,16 +119,6 @@ export function notReadySlots(error: unknown): NotReadySlot[] | null {
     .filter((s) => Number.isFinite(s.slotNumber))
 }
 
-/** A route that is contracted but not built answers 404 without a family code, or 501. */
-export function familyRouteNotLive(error: unknown): boolean {
-  const res = (error as { response?: { status?: number; data?: { code?: string; error?: { code?: string } } } })?.response
-  if (!res) return false
-  if (res.status === 501) return true
-  if (res.status !== 404) return false
-  const code = res.data?.error?.code || res.data?.code
-  return !code || code === 'not_found'
-}
-
 export function newKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
   return `fam-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
@@ -191,6 +181,7 @@ export const FAMILY_COPY = {
   members: { en: 'Members', ur: 'اراکین', ar: 'الأعضاء' },
   showQr: { en: 'Show QR', ur: 'کیو آر دکھائیں', ar: 'عرض رمز QR' },
   cancelFamily: { en: 'Cancel family', ur: 'فیملی منسوخ کریں', ar: 'إلغاء العائلة' },
+  cancelMin: { en: 'Please give a reason of at least 10 characters.', ur: 'براہ کرم کم از کم 10 حروف کی وجہ لکھیں۔', ar: 'يرجى كتابة سبب لا يقل عن 10 أحرف.' },
   cancelReason: { en: 'Reason', ur: 'وجہ', ar: 'السبب' },
   cancelWarn: { en: 'This cancels the whole family and every member’s membership. Refunds, if any, are decided by the gym.', ur: 'اس سے پوری فیملی اور ہر رکن کی رکنیت منسوخ ہو جاتی ہے۔ رقم کی واپسی کا فیصلہ جم کرتا ہے۔', ar: 'يؤدي هذا إلى إلغاء العائلة كلها واشتراك كل عضو. ويقرر النادي أي استرداد.' },
   confirmCancel: { en: 'Cancel the family', ur: 'فیملی منسوخ کریں', ar: 'إلغاء العائلة' },

@@ -12,7 +12,7 @@ import { familiesApi } from '@/lib/api/families'
 import { discoveryApi } from '@/lib/api/discovery'
 import { meApi } from '@/lib/api/me'
 import { ERROR_COPY_FALLBACK } from '@/lib/api/error-copy'
-import { FAMILY_COPY, notReadySlots, readFamilyQuote, familyRouteNotLive } from '@/lib/families'
+import { FAMILY_COPY, notReadySlots, readFamilyQuote } from '@/lib/families'
 
 /** NEW-434: family membership on the website. Server totals only; invitations go to a verified email. */
 vi.mock('next/navigation', () => ({
@@ -314,7 +314,7 @@ describe('invitee', () => {
   })
 })
 
-describe('My family (reads are live; cancel is still mocked)', () => {
+describe('My family (every route is live)', () => {
   const detail = (over: any = {}) => ({
     family: { state: 'ACTIVE', planName: 'Gold' },
     members: [{ familyMemberId: 'fm1', displayName: 'Payer', state: 'ACTIVE', status: 'ACTIVE', allowedActions: { qr: { allowed: true } } },
@@ -331,9 +331,9 @@ describe('My family (reads are live; cancel is still mocked)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
     await waitFor(() => expect(getQr).toHaveBeenCalledWith('fam-1', 'fm1'))
     fireEvent.click(screen.getByTestId('family-cancel-open'))
-    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'moving away' } })
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'moving away now' } })
     fireEvent.click(screen.getByRole('button', { name: 'Cancel the family' }))
-    await waitFor(() => expect(cancel).toHaveBeenCalledWith('fam-1', 'moving away'))
+    await waitFor(() => expect(cancel).toHaveBeenCalledWith('fam-1', 'moving away now'))
     await waitFor(() => expect(changed).toHaveBeenCalled())
   })
 
@@ -369,13 +369,34 @@ describe('My family (reads are live; cancel is still mocked)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(ERROR_COPY_FALLBACK.qr_member_inactive.en)
   })
 
-  it('cancel is still Planned: a 404 reads as "not available yet"', async () => {
-    vi.spyOn(familiesApi, 'cancel').mockRejectedValue({ response: { status: 404, data: { error: { code: 'not_found' } } } })
+  const openCancel = () => {
     wrap(<FamilyView familyId="fam-1" detail={detail() as any} onChanged={vi.fn()} />)
     fireEvent.click(screen.getByTestId('family-cancel-open'))
-    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'moving away' } })
+  }
+
+  it('POST /me/families/:id/cancel sends {reason} and reads {familyId,state}', async () => {
+    const apiClient = (await import('@/lib/api/client')).default
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: { data: { familyId: 'fam-1', state: 'CANCELLED' } } } as any)
+    const r = await familiesApi.cancel('fam-1', 'moving away now')
+    expect(post).toHaveBeenCalledWith('/me/families/fam-1/cancel', { reason: 'moving away now' })
+    expect(r).toEqual({ familyId: 'fam-1', state: 'CANCELLED' })
+  })
+
+  it('the cancel button waits for a reason of at least 10 characters', () => {
+    openCancel()
+    const confirm = screen.getByRole('button', { name: 'Cancel the family' })
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'too short' } })
+    expect(confirm).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'ten chars!!' } })
+    expect(confirm).not.toBeDisabled()
+  })
+
+  it('403 member_cancel_not_allowed shows the plain refusal, not "not available yet"', async () => {
+    vi.spyOn(familiesApi, 'cancel').mockRejectedValue({ response: { status: 403, data: { error: { code: 'member_cancel_not_allowed' } } } })
+    openCancel()
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'moving away now' } })
     fireEvent.click(screen.getByRole('button', { name: 'Cancel the family' }))
-    expect((await screen.findByText(FAMILY_COPY.notAvailable.en))).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toBe(ERROR_COPY_FALLBACK.member_cancel_not_allowed.en)
   })
 
   it('GET /me/families sends paging and reads rows with plan, branch, payer name, role and pagination', async () => {
@@ -473,14 +494,10 @@ describe('helpers and copy', () => {
     expect(notReadySlots({ response: { data: { code: 'family_members_not_ready', slots } } })).toEqual(slots)
     expect(notReadySlots({ response: { data: { error: { code: 'stale_quote' } } } })).toBeNull()
   })
-  it('route-not-live ignores real family codes', () => {
-    expect(familyRouteNotLive({ response: { status: 404, data: { error: { code: 'not_found' } } } })).toBe(true)
-    expect(familyRouteNotLive({ response: { status: 404, data: { error: { code: 'family_not_found' } } } })).toBe(false)
-  })
 
   const codes = ['verified_email_not_found', 'member_subscription_exists', 'family_capacity_reached', 'family_members_not_ready', 'family_slot_occupied',
     'family_minimum_not_met', 'family_not_found', 'family_plan_not_found', 'family_already_active', 'family_invitation_not_found', 'invitation_expired',
-    'invitation_already_used', 'invitation_request_invalid', 'family_price_size_missing', 'family_payment_unverified', 'qr_member_inactive', 'stale_quote']
+    'invitation_already_used', 'invitation_request_invalid', 'family_price_size_missing', 'family_payment_unverified', 'qr_member_inactive', 'stale_quote', 'member_cancel_not_allowed']
   it.each(codes)('%s has English, Urdu and Arabic error copy', (c) => {
     const e = ERROR_COPY_FALLBACK[c]
     expect(e.en.length).toBeGreaterThan(10)
