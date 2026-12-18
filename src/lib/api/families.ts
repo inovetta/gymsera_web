@@ -9,6 +9,8 @@ export interface CheckoutResult {
   payment?: { id: string; status?: string; amount?: string | number; currency?: string; method?: string; bankDetails?: Record<string, unknown> | null } | null
   /** The gym's bank or wallet details, when the server sends them with the checkout. */
   paymentDetails?: Record<string, unknown> | null
+  /** NEW-434 contract: the bank instructions the server returns with the checkout (optional). */
+  bankInstructions?: Record<string, unknown> | null
   invoice?: { id: string; invoiceNo?: string; totalAmount?: string | number; lines?: unknown[] } | null
   activation?: { status?: string; filledMembers?: number }
   paymentRequired?: boolean
@@ -71,7 +73,7 @@ export const familiesApi = {
     return { family: data?.data?.family, members: (data?.data?.members ?? []) as FamilyMemberRow[], allowedActions: data?.data?.allowedActions }
   },
 
-  getQr: async (familyId: string, memberId: string): Promise<{ memberId: string; memberName?: string; qrToken: string }> => {
+  getQr: async (familyId: string, memberId: string): Promise<{ memberId?: string; memberName?: string; qrToken?: string; qrCode?: string; expiresIn?: number }> => {
     const { data } = await apiClient.get(`/me/families/${familyId}/members/${memberId}/qr`)
     return data?.data
   },

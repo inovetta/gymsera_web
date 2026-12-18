@@ -63,7 +63,12 @@ export function FamilyView({ familyId, detail, onChanged }: { familyId: string; 
   )
 }
 
-const QR_REFRESH_MS = 50_000
+const QR_MIN_REFRESH_MS = 10_000
+const QR_DEFAULT_REFRESH_MS = 50_000
+/** Ask again just before the code expires (server sends expiresIn in seconds), never faster than every 10 s. */
+export function qrRefreshMs(expiresIn?: number): number {
+  return typeof expiresIn === 'number' && expiresIn > 0 ? Math.max(QR_MIN_REFRESH_MS, Math.round(expiresIn * 1000 * 0.85)) : QR_DEFAULT_REFRESH_MS
+}
 
 function MemberRow({ familyId, member }: { familyId: string; member: FamilyMemberRow }) {
   const [shown, setShown] = useState(false)
@@ -75,11 +80,11 @@ function MemberRow({ familyId, member }: { familyId: string; member: FamilyMembe
     queryKey: ['family-qr', familyId, member.familyMemberId],
     queryFn: () => familiesApi.getQr(familyId, member.familyMemberId),
     enabled: shown && canQr,
-    refetchInterval: QR_REFRESH_MS,
+    refetchInterval: (query) => qrRefreshMs(query.state.data?.expiresIn),
     retry: false,
   })
   const failure = qr.error ? (familyRouteNotLive(qr.error) ? famText('notAvailable') : resolveApiError(qr.error).message) : error
-  const token = qr.data?.qrToken ?? null
+  const token = qr.data?.qrCode ?? qr.data?.qrToken ?? null
 
   return (
     <li className="rounded-xl border bg-white p-4 space-y-3" data-testid={`family-member-${member.familyMemberId}`}>

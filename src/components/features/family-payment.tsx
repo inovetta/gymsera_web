@@ -27,7 +27,7 @@ export function FamilyPayment({ result, businessId }: { result: CheckoutResult; 
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
 
-  const fromResponse = (result.paymentDetails ?? payment?.bankDetails ?? null) as HostPaymentDetails | null
+  const fromResponse = (result.bankInstructions ?? result.paymentDetails ?? payment?.bankDetails ?? null) as HostPaymentDetails | null
   const isBank = payment?.method === 'BANK_TRANSFER'
   const fetched = useQuery({
     queryKey: ['family-payment-details', businessId],

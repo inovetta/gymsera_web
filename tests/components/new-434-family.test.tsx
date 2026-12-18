@@ -237,6 +237,23 @@ describe('server roster, payment and quote names', () => {
     expect(upload).toHaveBeenCalledWith('pay-f', file)
   })
 
+  it('reads bankInstructions first, before paymentDetails', async () => {
+    checkout.mockResolvedValue({
+      payment: { id: 'pay-f', method: 'BANK_TRANSFER', amount: '5000.00' },
+      bankInstructions: { bankName: 'HBL', accountTitle: 'Iron Gym', accountNumber: '9' },
+      paymentDetails: { bankName: 'Meezan' },
+    } as any)
+    const getDetails = vi.spyOn(discoveryApi, 'getPaymentDetails')
+    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} businessId="gym-1" />)
+    fireEvent.click(screen.getByTestId('family-get-quote'))
+    await screen.findByTestId('quote-total')
+    fireEvent.click(screen.getByTestId('family-confirm'))
+    const box = await screen.findByTestId('family-bank-details')
+    expect(box.textContent).toContain('HBL')
+    expect(box.textContent).not.toContain('Meezan')
+    expect(getDetails).not.toHaveBeenCalled()
+  })
+
   it('falls back to the gym payment details when the response has none, and a non-bank method says to pay the gym', async () => {
     const getDetails = vi.spyOn(discoveryApi, 'getPaymentDetails').mockResolvedValue({ bankName: 'HBL', accountNumber: '9' } as any)
     checkout.mockResolvedValueOnce({ payment: { id: 'p', method: 'BANK_TRANSFER', amount: '1.00' } } as any)
@@ -327,6 +344,17 @@ describe('My family (routes not registered yet are mocked)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
     await waitFor(() => expect(getQr).toHaveBeenCalledTimes(1))
     expect((familiesApi as any).regenerateQr).toBeUndefined()
+  })
+
+  it('prefers qrCode over qrToken and refreshes by expiresIn with a 10 s minimum', async () => {
+    vi.spyOn(familiesApi, 'getQr').mockResolvedValue({ qrToken: 'tok-1', qrCode: 'code-1', expiresIn: 60 })
+    const { qrRefreshMs } = await import('@/components/features/family-view')
+    expect(qrRefreshMs(60)).toBe(51000)
+    expect(qrRefreshMs(5)).toBe(10000)
+    expect(qrRefreshMs(undefined)).toBe(50000)
+    wrap(<FamilyView familyId="fam-1" detail={detail() as any} onChanged={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
+    await waitFor(() => expect(screen.getByTestId('family-member-fm1').querySelector('svg')).not.toBeNull())
   })
 
   it('hides cancel when the server does not allow it', () => {
