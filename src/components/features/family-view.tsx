@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { QRCodeDisplay } from '@/components/features/qr-code-display'
 import { familiesApi } from '@/lib/api/families'
 import { resolveApiError } from '@/lib/api/error-copy'
-import { famText, FamilyView as FamilyViewRow, FamilyDetail, FamilyMemberRow, familyRouteNotLive } from '@/lib/families'
+import { FAMILY_COPY, famText, FamilyView as FamilyViewRow, FamilyDetail, FamilyMemberRow, familyRouteNotLive } from '@/lib/families'
 
 /**
  * NEW-434: "My family" once the family exists: members, one QR per person (each QR belongs to exactly one person),
@@ -97,6 +97,11 @@ export function FamilyQrPanel({ familyId, memberId, name }: { familyId: string; 
 
 /** What a MEMBER (not the payer) sees: their own family row from the list, and their own QR. */
 export function FamilyMemberView({ familyId, row }: { familyId: string; row: FamilyViewRow }) {
+  // The server decides whether the caller's own QR may be shown and why not; nothing is guessed.
+  const qr = row.allowedActions?.qr
+  const qrAllowed = qr?.allowed === true
+  const reasonKey = (qr?.reasonCode ? `qrReason_${qr.reasonCode}` : '') as keyof typeof FAMILY_COPY
+  const reasonText = reasonKey && FAMILY_COPY[reasonKey] ? famText(reasonKey) : famText('memberQrUnavailable')
   return (
     <div className="rounded-2xl border bg-white p-5 space-y-3" data-testid="family-member-view">
       <div className="flex items-start justify-between gap-2">
@@ -107,9 +112,9 @@ export function FamilyMemberView({ familyId, row }: { familyId: string; row: Fam
         <Badge variant="secondary" className="text-xs">{row.state}</Badge>
       </div>
       <p className="text-sm text-muted-foreground">{famText('memberViewHint')}</p>
-      {row.familyMemberId
-        ? <FamilyQrPanel familyId={familyId} memberId={row.familyMemberId} />
-        : <p className="text-xs text-muted-foreground" data-testid="member-qr-unavailable">{famText('memberQrUnavailable')}</p>}
+      {qrAllowed && row.myFamilyMemberId
+        ? <FamilyQrPanel familyId={familyId} memberId={row.myFamilyMemberId} />
+        : <p className="text-xs text-muted-foreground" data-testid="member-qr-unavailable">{reasonText}</p>}
     </div>
   )
 }

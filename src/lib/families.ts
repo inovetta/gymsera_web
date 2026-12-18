@@ -65,8 +65,8 @@ export interface FamilyView {
   branchName?: string
   primaryName?: string
   role?: 'PAYER' | 'MEMBER' | string
-  /** Not in the contract: the member's own roster id, needed to fetch their QR. */
-  familyMemberId?: string
+  /** The caller's own roster id in this family (null when they have no row). The only id used for the caller's own QR. */
+  myFamilyMemberId?: string | null
   branchId?: string
   businessId?: string
   familyPlanId?: string
@@ -77,7 +77,7 @@ export interface FamilyView {
   invoiceId?: string | null
   memberCount?: number
   createdAt?: string
-  allowedActions?: Partial<Record<'invite' | 'cancel' | 'activate', ActionFlag>>
+  allowedActions?: Partial<Record<'invite' | 'cancel' | 'activate' | 'qr', ActionFlag>>
   [k: string]: unknown
 }
 
@@ -183,6 +183,9 @@ export const FAMILY_COPY = {
   nextPage: { en: 'Next', ur: 'اگلا', ar: 'التالي' },
   memberViewHint: { en: 'You are a member of this family plan.', ur: 'آپ اس فیملی پلان کے رکن ہیں۔', ar: 'أنت عضو في خطة العائلة هذه.' },
   memberQrUnavailable: { en: 'Your QR code is not available here yet.', ur: 'آپ کا کیو آر کوڈ ابھی یہاں دستیاب نہیں ہے۔', ar: 'رمز QR الخاص بك غير متاح هنا بعد.' },
+  qrReason_member_not_active: { en: 'Your QR code works once your own membership is active.', ur: 'آپ کا کیو آر کوڈ آپ کی اپنی رکنیت فعال ہونے پر کام کرتا ہے۔', ar: 'يعمل رمز QR الخاص بك عندما تصبح عضويتك نشطة.' },
+  qrReason_member_frozen: { en: 'Your membership is frozen, so your QR code is not available.', ur: 'آپ کی رکنیت منجمد ہے، اس لیے آپ کا کیو آر کوڈ دستیاب نہیں ہے۔', ar: 'عضويتك مجمدة، لذلك رمز QR الخاص بك غير متاح.' },
+  qrReason_family_member_not_found: { en: 'You are not on this family plan, so there is no QR code to show.', ur: 'آپ اس فیملی پلان میں شامل نہیں ہیں، اس لیے دکھانے کے لیے کوئی کیو آر کوڈ نہیں ہے۔', ar: 'أنت لست ضمن خطة العائلة هذه، لذلك لا يوجد رمز QR لعرضه.' },
   draft: { en: 'Draft', ur: 'مسودہ', ar: 'مسودة' },
   notAvailable: { en: 'This part of family plans is not available yet.', ur: 'فیملی پلانز کا یہ حصہ ابھی دستیاب نہیں ہے۔', ar: 'هذا الجزء من خطط العائلة غير متاح بعد.' },
   members: { en: 'Members', ur: 'اراکین', ar: 'الأعضاء' },

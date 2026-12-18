@@ -427,14 +427,42 @@ describe('My family (reads are live; cancel is still mocked)', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
   })
 
-  it('the member view shows the member\'s own QR when the row carries their roster id, and says so when it does not', async () => {
-    const getQr = vi.spyOn(familiesApi, 'getQr').mockResolvedValue({ qrCode: 'code-m', expiresIn: 60 })
-    const { FamilyMemberView } = await import('@/components/features/family-view')
-    const { rerender } = wrap(<FamilyMemberView familyId="fam-2" row={{ ...rows[1], familyMemberId: 'fm-9' } as any} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
-    await waitFor(() => expect(getQr).toHaveBeenCalledWith('fam-2', 'fm-9'))
-    rerender(<QueryClientProvider client={new QueryClient()}><FamilyMemberView familyId="fam-2" row={rows[1] as any} /></QueryClientProvider>)
-    expect(screen.getByTestId('member-qr-unavailable')).toBeTruthy()
+  describe('member view and the caller\'s own QR', () => {
+    const memberRow = (over: any = {}) => ({ ...rows[1], myFamilyMemberId: 'fm-me', allowedActions: { qr: { allowed: true, reasonCode: null } }, ...over })
+
+    it('qr allowed: opens GET .../members/:myFamilyMemberId/qr and shows the code', async () => {
+      const getQr = vi.spyOn(familiesApi, 'getQr').mockResolvedValue({ qrCode: 'code-m', expiresIn: 60 })
+      const { FamilyMemberView } = await import('@/components/features/family-view')
+      wrap(<FamilyMemberView familyId="fam-2" row={memberRow()} />)
+      expect(screen.queryByTestId('member-qr-unavailable')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
+      await waitFor(() => expect(getQr).toHaveBeenCalledWith('fam-2', 'fm-me'))
+      await waitFor(() => expect(screen.getByTestId('family-member-view').querySelector('svg')).not.toBeNull())
+    })
+
+    it.each([
+      ['member_not_active', /works once your own membership is active/i],
+      ['member_frozen', /membership is frozen/i],
+      ['family_member_not_found', /not on this family plan/i],
+    ])('qr not allowed (%s): shows the server reason, never a code, never a request', async (reasonCode, text) => {
+      const getQr = vi.spyOn(familiesApi, 'getQr')
+      const { FamilyMemberView } = await import('@/components/features/family-view')
+      wrap(<FamilyMemberView familyId="fam-2" row={memberRow({ myFamilyMemberId: reasonCode === 'family_member_not_found' ? null : 'fm-me', allowedActions: { qr: { allowed: false, reasonCode } } })} />)
+      expect(screen.getByTestId('member-qr-unavailable').textContent).toMatch(text)
+      expect(screen.queryByRole('button', { name: 'Show QR' })).toBeNull()
+      expect(getQr).not.toHaveBeenCalled()
+    })
+
+    it('missing myFamilyMemberId (or no qr action) never guesses an id: generic unavailable message', async () => {
+      const getQr = vi.spyOn(familiesApi, 'getQr')
+      const { FamilyMemberView } = await import('@/components/features/family-view')
+      const { rerender } = wrap(<FamilyMemberView familyId="fam-2" row={memberRow({ myFamilyMemberId: null })} />)
+      expect(screen.getByTestId('member-qr-unavailable').textContent).toBe(FAMILY_COPY.memberQrUnavailable.en)
+      expect(screen.queryByRole('button', { name: 'Show QR' })).toBeNull()
+      rerender(<QueryClientProvider client={new QueryClient()}><FamilyMemberView familyId="fam-2" row={{ ...rows[1] } as any} /></QueryClientProvider>)
+      expect(screen.getByTestId('member-qr-unavailable').textContent).toBe(FAMILY_COPY.memberQrUnavailable.en)
+      expect(getQr).not.toHaveBeenCalled()
+    })
   })
 })
 
