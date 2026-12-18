@@ -44,7 +44,7 @@ export interface ServicePurchase {
   trainerName?: string | null
   branchName?: string | null
   createdAt?: string
-  /** Present on GET /me/services/:id (Planned): nested in the purchase. */
+  /** Present on GET /me/services/:id: nested in the purchase. */
   payment?: { id: string; status: string; amount: MoneyValue; currency?: string; businessDate?: string } | null
   invoice?: ServiceInvoice | null
   status: 'PENDING' | 'ACTIVE' | 'FAILED' | 'CANCELLED' | 'EXPIRED' | string
@@ -55,6 +55,7 @@ export interface ServicePurchase {
   remainingSessions?: number | null
   serviceName?: string | null
   optionName?: string | null
+  /** Member actions are only view and renew, each {allowed, reasonCode}. Members cannot cancel: there is no cancel action. */
   allowedActions?: { view?: ServiceAction; renew?: ServiceAction }
 }
 

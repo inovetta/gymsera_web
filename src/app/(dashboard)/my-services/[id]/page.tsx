@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/features/empty-state'
 import { ErrorState } from '@/components/features/error-state'
 import { ServiceInvoiceLines } from '@/components/features/service-invoice-lines'
-import { isRouteNotLive, servicesApi } from '@/lib/api/services'
+import { servicesApi } from '@/lib/api/services'
 import { formatAmount } from '@/lib/pricing'
 import { SERVICE_COPY } from '@/lib/services'
 import { formatDate } from '@/lib/utils'
@@ -29,8 +29,6 @@ export default function MyServiceDetailPage() {
       <h1 className="text-2xl font-bold">Service details</h1>
       {isLoading ? (
         <Skeleton className="h-40 rounded-xl" />
-      ) : error && isRouteNotLive(error) ? (
-        <EmptyState icon={Dumbbell} title="Not available yet" description={SERVICE_COPY.notYet} />
       ) : error ? (
         <ErrorState error={error} what="this service" onRetry={() => refetch()} />
       ) : data?.purchase ? (

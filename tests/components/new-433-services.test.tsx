@@ -250,25 +250,40 @@ describe('payment rows', () => {
   })
 })
 
-describe('My services (routes not live yet)', () => {
-  it('reads the nested invoice of GET /me/services/:id', async () => {
+describe('My services (GET /me/services and /:id are live; renew stays mocked)', () => {
+  const real = (over: any = {}) => ({ id: 'p1', userId: 'u1', branchId: 'b', serviceId: 's', optionId: 'o', trainerId: null, trainerName: null, status: 'ACTIVE', amount: '9000.00', currency: 'PKR', periodStart: null, periodEnd: null, remainingSessions: 4, serviceName: 'PT', optionName: '10 sessions', createdAt: 'x', updatedAt: 'x',
+    allowedActions: { view: { allowed: true, reasonCode: null }, renew: { allowed: true, reasonCode: null } }, ...over })
+
+  it('listMine calls GET /me/services with the real response shape', async () => {
     const apiClient = (await import('@/lib/api/client')).default
-    vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { data: { purchase: { id: 'p1', status: 'ACTIVE', invoice: { id: 'i1', invoiceNo: 'INV-1', lines: [] } } } } } as any)
-    const r = await servicesApi.getMine('p1')
-    expect(r.invoice?.invoiceNo).toBe('INV-1')
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { data: { purchases: [real()], pagination: { page: 1, limit: 50, total: 1 } } } } as any)
+    const r = await servicesApi.listMine({ limit: 50 })
+    expect(get).toHaveBeenCalledWith('/me/services', { params: { limit: 50 } })
+    expect(r.purchases[0].allowedActions?.renew?.allowed).toBe(true)
+    expect(r.pagination?.total).toBe(1)
   })
 
-  it('says "not available yet" when GET /me/services is not built', async () => {
+  it('reads the nested payment and invoice of GET /me/services/:id', async () => {
+    const apiClient = (await import('@/lib/api/client')).default
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { data: { purchase: real({ payment: { id: 'pay1', status: 'PENDING', amount: '9000.00', currency: 'PKR', businessDate: '2026-01-01' }, invoice: { id: 'i1', invoiceNo: 'INV-1', lines: [] } }) } } } as any)
+    const r = await servicesApi.getMine('p1')
+    expect(get).toHaveBeenCalledWith('/me/services/p1')
+    expect(r.invoice?.invoiceNo).toBe('INV-1')
+    expect(r.purchase.payment?.id).toBe('pay1')
+  })
+
+  it('a failing list shows an error with retry, not "not available yet"', async () => {
     vi.spyOn(servicesApi, 'listMine').mockRejectedValue({ response: { status: 404, data: { error: { code: 'not_found' } } } })
     wrap(<MyServicesPage />)
-    expect(await screen.findByText('Not available yet')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText('Not available yet')).toBeNull())
+    expect(screen.queryByText('No services yet')).toBeNull()
   })
 
-  it('lists purchases once the route is live, and offers Renew only when the server allows it', async () => {
+  it('lists purchases; Renew only when the server allows it; never a cancel button', async () => {
     vi.spyOn(servicesApi, 'listMine').mockResolvedValue({
       purchases: [
-        { id: 'p1', branchId: 'b', serviceId: 's', optionId: 'o', status: 'ACTIVE', amount: '9000.00', currency: 'PKR', serviceName: 'PT', optionName: '10 sessions', remainingSessions: 4, allowedActions: { renew: { allowed: true } } },
-        { id: 'p2', branchId: 'b', serviceId: 's', optionId: 'o', status: 'PENDING', amount: '1200.00', currency: 'PKR', serviceName: 'Locker', optionName: 'Month', allowedActions: { renew: { allowed: false, reasonCode: 'x' } } },
+        real(),
+        real({ id: 'p2', status: 'PENDING', serviceName: 'Locker', optionName: 'Month', amount: '1200.00', remainingSessions: null, allowedActions: { view: { allowed: true, reasonCode: null }, renew: { allowed: false, reasonCode: 'purchase_not_active' } } }),
       ],
     } as any)
     wrap(<MyServicesPage />)
@@ -277,6 +292,7 @@ describe('My services (routes not live yet)', () => {
     expect(screen.getByTestId('my-service-p1').querySelector('button')).toBeTruthy()
     expect(screen.getByTestId('my-service-p2').querySelector('button')).toBeNull()
     expect(screen.getByTestId('my-service-p2').textContent).toMatch(/reception/)
+    expect(screen.queryByRole('button', { name: /cancel/i })).toBeNull()
   })
 
   it('route-not-live detection leaves a real service_purchase_not_found alone', () => {

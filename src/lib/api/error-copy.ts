@@ -398,6 +398,12 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
   },
   // NEW-433 additional services (gymsera_be docs/changes/NEW-433.md §3). Generic on purpose. ur and ar NEED NATIVE-SPEAKER REVIEW
   // (machine-drafted). stale_quote and quote_already_used above also serve services.
+  service_purchase_not_found: {
+    en: 'This service purchase could not be found.',
+    ur: 'یہ سروس خریداری نہیں ملی۔',
+    ar: 'تعذّر العثور على عملية شراء هذه الخدمة.',
+    action: 'none',
+  },
   service_not_found: {
     en: 'This service could not be found. It may no longer be offered.',
     ur: 'یہ سروس نہیں ملی۔ ہو سکتا ہے اب پیش نہ کی جا رہی ہو۔',

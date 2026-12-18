@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/features/empty-state'
 import { ErrorState } from '@/components/features/error-state'
 import { ServiceQuoteDialog } from '@/components/features/service-quote-dialog'
-import { isRouteNotLive, servicesApi } from '@/lib/api/services'
+import { servicesApi } from '@/lib/api/services'
 import { formatAmount } from '@/lib/pricing'
 import { ServicePurchase, SERVICE_COPY } from '@/lib/services'
 import { formatDate } from '@/lib/utils'
@@ -29,7 +29,6 @@ export default function MyServicesPage() {
     retry: false,
   })
 
-  const notLive = !!error && isRouteNotLive(error)
   const purchases = data?.purchases ?? []
 
   return (
@@ -41,8 +40,6 @@ export default function MyServicesPage() {
 
       {isLoading ? (
         <div className="space-y-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
-      ) : notLive ? (
-        <EmptyState icon={Dumbbell} title="Not available yet" description={SERVICE_COPY.notYet} />
       ) : error ? (
         <ErrorState error={error} what="your services" onRetry={() => refetch()} />
       ) : purchases.length === 0 ? (

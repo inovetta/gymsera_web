@@ -50,19 +50,20 @@ export const servicesApi = {
     return { quoteId: data?.data?.quoteId, purchase: data?.data?.purchase, paymentRequired: data?.data?.paymentRequired !== false }
   },
 
-  // ── Contracted, not live yet ("Next" in NEW-433 §2). Behind this layer so the screens switch with no change. ──
-
+  /** Live (e13f2dc): GET /me/services. */
   listMine: async (params?: { status?: string; page?: number; limit?: number }): Promise<{ purchases: ServicePurchase[]; pagination?: Pagination }> => {
     const { data } = await apiClient.get('/me/services', { params })
     return { purchases: data?.data?.purchases ?? [], pagination: data?.data?.pagination }
   },
 
+  /** Live (e13f2dc): GET /me/services/:id. Payment and invoice are nested inside `purchase`. */
   getMine: async (purchaseId: string): Promise<{ purchase: ServicePurchase; invoice: ServiceInvoice | null }> => {
     const { data } = await apiClient.get(`/me/services/${purchaseId}`)
-    // Contract: invoice and payment are nested inside `purchase`.
     const purchase = data?.data?.purchase
     return { purchase, invoice: purchase?.invoice ?? data?.data?.invoice ?? null }
   },
+
+  // ── Still Planned (responses incomplete): kept behind this layer and mocked in tests. ──
 
   renewQuote: async (purchaseId: string, optionId: string): Promise<Quote> => {
     const { data } = await apiClient.post(`/me/services/${purchaseId}/renew-quote`, { optionId })
