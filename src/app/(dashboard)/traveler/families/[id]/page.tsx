@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/features/empty-state'
 import { ErrorState } from '@/components/features/error-state'
 import { FamilyBuilder } from '@/components/features/family-builder'
-import { FamilyView } from '@/components/features/family-view'
+import { FamilyMemberView, FamilyView } from '@/components/features/family-view'
 import { discoveryApi } from '@/lib/api/discovery'
 import { familiesApi } from '@/lib/api/families'
 import { famText } from '@/lib/families'
@@ -26,8 +26,11 @@ function FamilyPage() {
   const detail = useQuery({ queryKey: ['my-family', id], queryFn: () => familiesApi.getFamily(id), retry: false })
   const isDraft = detail.data?.family?.state === 'PENDING'
   const needDraftRow = isDraft && !(sp.get('optionId') && sp.get('businessId'))
-  const drafts = useQuery({ queryKey: ['my-families'], queryFn: familiesApi.listFamilies, enabled: needDraftRow, retry: false })
-  const row = (drafts.data ?? []).find((f) => f.id === id)
+  // A payer-only detail answers a member with 403/404: then the member's own row from the list is shown instead.
+  const status = (detail.error as { response?: { status?: number } } | null)?.response?.status
+  const notPayer = detail.isError && (status === 403 || status === 404)
+  const drafts = useQuery({ queryKey: ['my-families', 'all'], queryFn: () => familiesApi.listFamilies({ limit: 100 }), enabled: needDraftRow || notPayer, retry: false })
+  const row = (drafts.data?.families ?? []).find((f) => f.id === id)
   const businessId = sp.get('businessId') || row?.businessId || ''
   const planId = sp.get('planId') || row?.membershipPlanId || ''
   const optionId = sp.get('optionId') || row?.pricingOptionId || detail.data?.family?.pricingOptionId || ''
@@ -43,11 +46,13 @@ function FamilyPage() {
   const plan = plans.find((p) => p.id === planId) ?? plans.find((p) => p.pricingOptions?.some((o) => o.id === optionId))
 
   let body: React.ReactNode
-  if (detail.isLoading || (needDraftRow && drafts.isLoading)) body = <Skeleton className="h-40 rounded-xl" />
+  if (detail.isLoading || ((needDraftRow || notPayer) && drafts.isLoading)) body = <Skeleton className="h-40 rounded-xl" />
   else if (draftMode) {
     body = business.isLoading ? <Skeleton className="h-40 rounded-xl" />
       : option?.familyPlan ? <FamilyBuilder familyId={id} pricingOptionId={option.id} capacity={option.familyPlan.maxMembers ?? option.familyPlan.capacity} currency={option.currency || plan?.currency} businessId={businessId} serverMembers={detail.data?.members} onRosterChanged={() => detail.refetch()} />
       : <EmptyState icon={Users} title={famText('myFamily')} description={famText('notAvailable')} />
+  } else if (notPayer && row?.role === 'MEMBER') {
+    body = <FamilyMemberView familyId={id} row={row} />
   } else if (detail.isError) body = <ErrorState error={detail.error} what="this family" onRetry={() => detail.refetch()} />
   else if (detail.data) body = <FamilyView familyId={id} detail={detail.data} onChanged={() => detail.refetch()} />
 

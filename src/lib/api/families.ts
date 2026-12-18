@@ -63,10 +63,11 @@ export const familiesApi = {
 
   // ── Live (c51fa82): payer reads and the member QR ──
 
-  listFamilies: async (): Promise<FamilyView[]> => {
-    const { data } = await apiClient.get('/me/families')
+  /** Every family where the caller is the payer or an accepted member, any state, newest first. */
+  listFamilies: async (params?: { page?: number; limit?: number }): Promise<{ families: FamilyView[]; pagination?: { total: number; page: number; limit: number; totalPages: number } }> => {
+    const { data } = await apiClient.get('/me/families', params ? { params } : undefined)
     const rows = (data?.data?.families ?? []) as FamilyView[]
-    return rows.map((f) => ({ ...f, id: f.id ?? f.familyId }))
+    return { families: rows.map((f) => ({ ...f, id: f.id ?? f.familyId })), pagination: data?.pagination ?? data?.data?.pagination }
   },
 
   getFamily: async (familyId: string): Promise<FamilyDetail> => {

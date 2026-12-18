@@ -63,6 +63,10 @@ export interface FamilyView {
   isDraft?: boolean
   planName?: string
   branchName?: string
+  primaryName?: string
+  role?: 'PAYER' | 'MEMBER' | string
+  /** Not in the contract: the member's own roster id, needed to fetch their QR. */
+  familyMemberId?: string
   branchId?: string
   businessId?: string
   familyPlanId?: string
@@ -172,6 +176,13 @@ export const FAMILY_COPY = {
   sendReceipt: { en: "I've paid, upload receipt", ur: 'میں نے ادائیگی کر دی، رسید اپ لوڈ کریں', ar: 'لقد دفعت، ارفع الإيصال' },
   receiptSent: { en: 'Receipt sent. The host is checking your transfer.', ur: 'رسید بھیج دی گئی۔ میزبان آپ کی منتقلی چیک کر رہا ہے۔', ar: 'تم إرسال الإيصال. يتحقق المضيف من تحويلك.' },
   viewPayments: { en: 'View my payments', ur: 'میری ادائیگیاں دیکھیں', ar: 'عرض مدفوعاتي' },
+  rolePayer: { en: 'You pay', ur: 'آپ ادائیگی کرتے ہیں', ar: 'أنت الدافع' },
+  roleMember: { en: 'Member', ur: 'رکن', ar: 'عضو' },
+  payerIs: { en: 'Payer', ur: 'ادائیگی کنندہ', ar: 'الدافع' },
+  prevPage: { en: 'Previous', ur: 'پچھلا', ar: 'السابق' },
+  nextPage: { en: 'Next', ur: 'اگلا', ar: 'التالي' },
+  memberViewHint: { en: 'You are a member of this family plan.', ur: 'آپ اس فیملی پلان کے رکن ہیں۔', ar: 'أنت عضو في خطة العائلة هذه.' },
+  memberQrUnavailable: { en: 'Your QR code is not available here yet.', ur: 'آپ کا کیو آر کوڈ ابھی یہاں دستیاب نہیں ہے۔', ar: 'رمز QR الخاص بك غير متاح هنا بعد.' },
   draft: { en: 'Draft', ur: 'مسودہ', ar: 'مسودة' },
   notAvailable: { en: 'This part of family plans is not available yet.', ur: 'فیملی پلانز کا یہ حصہ ابھی دستیاب نہیں ہے۔', ar: 'هذا الجزء من خطط العائلة غير متاح بعد.' },
   members: { en: 'Members', ur: 'اراکین', ar: 'الأعضاء' },

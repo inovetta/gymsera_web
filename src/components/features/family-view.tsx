@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { QRCodeDisplay } from '@/components/features/qr-code-display'
 import { familiesApi } from '@/lib/api/families'
 import { resolveApiError } from '@/lib/api/error-copy'
-import { famText, FamilyDetail, FamilyMemberRow, familyRouteNotLive } from '@/lib/families'
+import { famText, FamilyView as FamilyViewRow, FamilyDetail, FamilyMemberRow, familyRouteNotLive } from '@/lib/families'
 
 /**
  * NEW-434: "My family" once the family exists: members, one QR per person (each QR belongs to exactly one person),
@@ -70,21 +70,52 @@ export function qrRefreshMs(expiresIn?: number): number {
   return typeof expiresIn === 'number' && expiresIn > 0 ? Math.max(QR_MIN_REFRESH_MS, Math.round(expiresIn * 1000 * 0.85)) : QR_DEFAULT_REFRESH_MS
 }
 
-function MemberRow({ familyId, member }: { familyId: string; member: FamilyMemberRow }) {
+/** Show-QR button and the rotating code for ONE person. The code rotates about every 60 s, so we ask again a little earlier. */
+export function FamilyQrPanel({ familyId, memberId, name }: { familyId: string; memberId: string; name?: string }) {
   const [shown, setShown] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const canQr = member.allowedActions?.qr?.allowed === true
-
-  // The code rotates about every 60 seconds (same as the member QR), so while it is on screen we ask again a little earlier.
   const qr = useQuery({
-    queryKey: ['family-qr', familyId, member.familyMemberId],
-    queryFn: () => familiesApi.getQr(familyId, member.familyMemberId),
-    enabled: shown && canQr,
+    queryKey: ['family-qr', familyId, memberId],
+    queryFn: () => familiesApi.getQr(familyId, memberId),
+    enabled: shown,
     refetchInterval: (query) => qrRefreshMs(query.state.data?.expiresIn),
     retry: false,
   })
-  const failure = qr.error ? resolveApiError(qr.error).message : error
+  const failure = qr.error ? resolveApiError(qr.error).message : null
   const token = qr.data?.qrCode ?? qr.data?.qrToken ?? null
+  return (
+    <div className="space-y-3">
+      {!shown && (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" className="gap-1" onClick={() => setShown(true)}><QrCode className="h-3.5 w-3.5" aria-hidden="true" />{famText('showQr')}</Button>
+        </div>
+      )}
+      {token && <QRCodeDisplay qrCode={token} memberName={name} />}
+      {failure && <p role="alert" className="text-xs text-destructive">{failure}</p>}
+    </div>
+  )
+}
+
+/** What a MEMBER (not the payer) sees: their own family row from the list, and their own QR. */
+export function FamilyMemberView({ familyId, row }: { familyId: string; row: FamilyViewRow }) {
+  return (
+    <div className="rounded-2xl border bg-white p-5 space-y-3" data-testid="family-member-view">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="font-semibold">{row.planName || famText('planTitle')}{row.branchName ? ` · ${row.branchName}` : ''}</p>
+          {row.primaryName && <p className="text-xs text-muted-foreground">{famText('payerIs')}: {row.primaryName}</p>}
+        </div>
+        <Badge variant="secondary" className="text-xs">{row.state}</Badge>
+      </div>
+      <p className="text-sm text-muted-foreground">{famText('memberViewHint')}</p>
+      {row.familyMemberId
+        ? <FamilyQrPanel familyId={familyId} memberId={row.familyMemberId} />
+        : <p className="text-xs text-muted-foreground" data-testid="member-qr-unavailable">{famText('memberQrUnavailable')}</p>}
+    </div>
+  )
+}
+
+function MemberRow({ familyId, member }: { familyId: string; member: FamilyMemberRow }) {
+  const canQr = member.allowedActions?.qr?.allowed === true
 
   return (
     <li className="rounded-xl border bg-white p-4 space-y-3" data-testid={`family-member-${member.familyMemberId}`}>
@@ -95,13 +126,7 @@ function MemberRow({ familyId, member }: { familyId: string; member: FamilyMembe
         </div>
         <Badge variant="secondary" className="text-xs">{member.status || member.state}</Badge>
       </div>
-      {canQr && !shown && (
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" className="gap-1" onClick={() => { setError(null); setShown(true) }}><QrCode className="h-3.5 w-3.5" aria-hidden="true" />{famText('showQr')}</Button>
-        </div>
-      )}
-      {token && <QRCodeDisplay qrCode={token} memberName={member.displayName} />}
-      {failure && <p role="alert" className="text-xs text-destructive">{failure}</p>}
+      {canQr && <FamilyQrPanel familyId={familyId} memberId={member.familyMemberId} name={member.displayName} />}
     </li>
   )
 }

@@ -378,12 +378,13 @@ describe('My family (reads are live; cancel is still mocked)', () => {
     expect((await screen.findByText(FAMILY_COPY.notAvailable.en))).toBeTruthy()
   })
 
-  it('GET /me/families reads the real draft rows and fills id from familyId', async () => {
+  it('GET /me/families sends paging and reads rows with plan, branch, payer name, role and pagination', async () => {
     const apiClient = (await import('@/lib/api/client')).default
-    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { data: { families: [{ familyId: 'fam-9', state: 'PENDING', isDraft: true, branchId: 'br', businessId: 'biz', familyPlanId: 'fp', membershipPlanId: 'mp', pricingOptionId: 'opt-f', memberCount: 1, createdAt: 'x', allowedActions: {} }] } } } as any)
-    const rows = await familiesApi.listFamilies()
-    expect(get).toHaveBeenCalledWith('/me/families')
-    expect(rows[0]).toMatchObject({ id: 'fam-9', isDraft: true, businessId: 'biz', membershipPlanId: 'mp', pricingOptionId: 'opt-f' })
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { data: { families: [{ familyId: 'fam-9', state: 'ACTIVE', isDraft: false, branchId: 'br', businessId: 'biz', familyPlanId: 'fp', membershipPlanId: 'mp', pricingOptionId: 'opt-f', memberCount: 3, createdAt: 'x', allowedActions: {}, planName: 'Gold', branchName: 'Main', primaryName: 'Ali K.', role: 'MEMBER' }] }, pagination: { total: 11, page: 2, limit: 10, totalPages: 2 } } } as any)
+    const r = await familiesApi.listFamilies({ page: 2, limit: 10 })
+    expect(get).toHaveBeenCalledWith('/me/families', { params: { page: 2, limit: 10 } })
+    expect(r.families[0]).toMatchObject({ id: 'fam-9', planName: 'Gold', branchName: 'Main', primaryName: 'Ali K.', role: 'MEMBER', pricingOptionId: 'opt-f' })
+    expect(r.pagination?.totalPages).toBe(2)
   })
 
   it('GET /me/families/:id reads family, members and the family allowedActions', async () => {
@@ -395,12 +396,45 @@ describe('My family (reads are live; cancel is still mocked)', () => {
     expect(d.allowedActions?.cancel?.allowed).toBe(false)
   })
 
-  it('the list page shows a draft row with its member count', async () => {
-    vi.spyOn(familiesApi, 'listFamilies').mockResolvedValue([{ id: 'fam-9', familyId: 'fam-9', state: 'PENDING', isDraft: true, memberCount: 2 }] as any)
+  const rows = [
+    { id: 'fam-1', familyId: 'fam-1', state: 'PENDING', isDraft: true, memberCount: 1, planName: 'Gold', branchName: 'Main', role: 'PAYER' },
+    { id: 'fam-2', familyId: 'fam-2', state: 'ACTIVE', isDraft: false, memberCount: 3, planName: 'Silver', branchName: 'City', primaryName: 'Ali K.', role: 'MEMBER' },
+  ]
+  it('the list shows plan and branch, state, role and links to the detail page', async () => {
+    vi.spyOn(familiesApi, 'listFamilies').mockResolvedValue({ families: rows, pagination: { total: 2, page: 1, limit: 10, totalPages: 1 } } as any)
     wrap(<FamiliesPage />)
-    const row = await screen.findByTestId('family-fam-9')
-    expect(row.textContent).toContain('Draft')
-    expect(row.querySelector('a')!.getAttribute('href')).toBe('/traveler/families/fam-9')
+    const draft = await screen.findByTestId('family-fam-1')
+    expect(draft.textContent).toContain('Gold · Main')
+    expect(draft.textContent).toContain('You pay')
+    expect(screen.getByTestId('family-fam-1-state').textContent).toBe('Draft')
+    const member = screen.getByTestId('family-fam-2')
+    expect(member.textContent).toContain('Silver · City')
+    expect(member.textContent).toContain('Member')
+    expect(member.textContent).toContain('Payer: Ali K.')
+    expect(screen.getByTestId('family-fam-2-state').textContent).toBe('ACTIVE')
+    expect(member.querySelector('a')!.getAttribute('href')).toBe('/traveler/families/fam-2')
+    expect(screen.queryByTestId('families-paging')).toBeNull()
+  })
+
+  it('pages through the list with the server pagination', async () => {
+    const list = vi.spyOn(familiesApi, 'listFamilies').mockImplementation(async (p: any) =>
+      ({ families: [rows[p?.page === 2 ? 1 : 0]], pagination: { total: 11, page: p?.page ?? 1, limit: 10, totalPages: 2 } }) as any)
+    wrap(<FamiliesPage />)
+    await screen.findByTestId('family-fam-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await screen.findByTestId('family-fam-2')
+    expect(list).toHaveBeenLastCalledWith({ page: 2, limit: 10 })
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
+
+  it('the member view shows the member\'s own QR when the row carries their roster id, and says so when it does not', async () => {
+    const getQr = vi.spyOn(familiesApi, 'getQr').mockResolvedValue({ qrCode: 'code-m', expiresIn: 60 })
+    const { FamilyMemberView } = await import('@/components/features/family-view')
+    const { rerender } = wrap(<FamilyMemberView familyId="fam-2" row={{ ...rows[1], familyMemberId: 'fm-9' } as any} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
+    await waitFor(() => expect(getQr).toHaveBeenCalledWith('fam-2', 'fm-9'))
+    rerender(<QueryClientProvider client={new QueryClient()}><FamilyMemberView familyId="fam-2" row={rows[1] as any} /></QueryClientProvider>)
+    expect(screen.getByTestId('member-qr-unavailable')).toBeTruthy()
   })
 })
 
