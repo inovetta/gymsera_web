@@ -3,6 +3,7 @@
 import { Calendar, Info } from 'lucide-react'
 import { Quote, formatAmount, visibleQuoteLines } from '@/lib/pricing'
 import { formatCalendarDate } from '@/lib/utils'
+import { isReferralLine, REFERRAL_COPY } from '@/lib/referral'
 
 /**
  * NEW-432: the server's quote, printed. Lines, total, labels and dates are shown exactly as sent; the
@@ -21,7 +22,17 @@ export function QuoteBreakdown({ quote, currency, title }: { quote: Quote; curre
             <span className="font-medium" data-testid="quote-duration">{quote.durationLabel}</span>
           </div>
         )}
-        {lines.map((line, i) => (
+        {lines.map((line, i) =>
+          isReferralLine(line) ? (
+            // NEW-435: the server's own discount line and its sentence (who referred you); only the label is ours.
+            <div key={`${line.type}-${i}`} className="flex justify-between gap-3 text-sm" data-testid="quote-referral-offer">
+              <span className="text-muted-foreground">
+                <span className="font-medium text-foreground">{REFERRAL_COPY.offerLabel}</span>
+                <span className="block text-xs">{line.description}</span>
+              </span>
+              <span className="font-medium shrink-0">{formatAmount(line.amount, cur)}</span>
+            </div>
+          ) : (
           <div key={`${line.type}-${i}`} className="flex justify-between gap-3 text-sm" data-testid={`quote-line-${line.type}`}>
             <span className="text-muted-foreground">
               {line.memberName && (
@@ -33,7 +44,8 @@ export function QuoteBreakdown({ quote, currency, title }: { quote: Quote; curre
             </span>
             <span className="font-medium shrink-0">{formatAmount(line.amount, cur)}</span>
           </div>
-        ))}
+          )
+        )}
         <div className="flex justify-between border-t pt-2 text-sm font-bold">
           <span>Total</span>
           <span data-testid="quote-total">{formatAmount(quote.total, cur)}</span>

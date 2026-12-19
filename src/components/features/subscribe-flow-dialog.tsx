@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { ErrorState } from '@/components/features/error-state'
 import { discoveryApi, HostPaymentDetails } from '@/lib/api/discovery'
 import { subscriptionsApi } from '@/lib/api/subscriptions'
+import { referralsApi } from '@/lib/api/referrals'
+import { forgetInvitation, isReferralLine, recalledInvitation, REFERRAL_COPY, REFERRAL_DEAD_CODES, REFERRAL_UNAVAILABLE_CODES } from '@/lib/referral'
 import { meApi } from '@/lib/api/me'
 import { ERROR_COPY_FALLBACK, resolveApiError } from '@/lib/api/error-copy'
 import { MembershipPlan, PricingOption } from '@/types'
@@ -73,6 +75,11 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
   const [sentWithProof, setSentWithProof] = useState(false)
   // Set when the server says the quote no longer matches: the new total must be confirmed again.
   const [priceChanged, setPriceChanged] = useState(false)
+  // NEW-435: the invitation remembered from /referrals/{id}. Set once the dialog opens (browser storage), cleared when the server refuses it.
+  const [invitationId, setInvitationId] = useState<string | null>(null)
+  const [referralRefused, setReferralRefused] = useState(false)
+  // Only an INDIVIDUAL option can carry a referral; family options show nothing at all.
+  const referralCapable = !!option && (option.membershipType || 'INDIVIDUAL') === 'INDIVIDUAL'
 
   // A new plan or a reopened dialog starts again at the review.
   useEffect(() => {
@@ -84,25 +91,54 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
     setProofError(null)
     setFormError(null)
     setPriceChanged(false)
+    setReferralRefused(false)
   }, [open, plan?.id, option?.id, branch?.id])
+
+  useEffect(() => {
+    if (open) setInvitationId(recalledInvitation())
+  }, [open, plan?.id, option?.id])
+
+  // NEW-435: ask the server whether this invitation applies to this option. A failed or negative answer
+  // is not an error for the member: the standard quote is shown with a generic note.
+  const wantsReferral = open && step === 'review' && !!invitationId && referralCapable && !!branch && !referralRefused
+  const offerQuery = useQuery({
+    queryKey: ['referral-offer', businessId, branch?.id, option?.id ?? null, invitationId],
+    queryFn: () =>
+      referralsApi.getOffer({ businessId, branchId: branch!.id, pricingOptionId: option!.id, referralInvitationId: invitationId! }),
+    enabled: wantsReferral,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const offerSettled = !wantsReferral || offerQuery.isSuccess || offerQuery.isError
+  const referralId = wantsReferral && offerQuery.data?.eligible ? invitationId : null
 
   // The server prices the booking. The quote is read fresh each time the review opens (never cached).
   const quoteQuery = useQuery({
-    queryKey: ['subscription-quote', plan?.id, option?.id ?? null, branch?.id],
+    queryKey: ['subscription-quote', plan?.id, option?.id ?? null, branch?.id, referralId],
     queryFn: () =>
       subscriptionsApi.getQuote({
         planId: plan!.id,
         businessId,
         branchId: branch!.id,
         ...(option ? { pricingOptionId: option.id, membershipType: option.membershipType || 'INDIVIDUAL' } : {}),
+        ...(referralId ? { referralInvitationId: referralId } : {}),
       }),
-    enabled: open && step === 'review' && !!plan && !!branch,
+    enabled: open && step === 'review' && !!plan && !!branch && offerSettled,
     gcTime: 0,
     staleTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
   })
   const quote = quoteQuery.data
+  // The quote carries the discount only when the server put its REFERRAL line there.
+  const referralApplied = !!referralId && quote?.referral?.eligible === true && !!quote.lines.some(isReferralLine)
+  // The invitation was remembered but did not apply (offer said no, offer failed, or the quote dropped it).
+  const referralNote =
+    referralRefused ||
+    (!!invitationId && referralCapable && !referralApplied && offerSettled && !quoteQuery.isLoading &&
+      (offerQuery.isError || offerQuery.data?.eligible === false || quote?.referral?.eligible === false))
 
   const details = useQuery({
     queryKey: ['business-payment-details', businessId],
@@ -126,8 +162,10 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
         branchId: branch!.id,
         ...(option ? { pricingOptionId: option.id, membershipType: option.membershipType || 'INDIVIDUAL' } : {}),
         ...(quote?.quoteId ? { quoteId: quote.quoteId } : {}),
+        ...(referralApplied ? { referralInvitationId: referralId! } : {}),
       }),
     onSuccess: (res) => {
+      if (referralApplied) forgetInvitation() // single use: it is reserved on the server now
       const amount = Number(res.data.payment?.amount ?? 0)
       setBooking({ subscriptionId: res.data.subscription.id, amount, currency: res.data.payment?.currency })
       setFormError(null)
@@ -142,6 +180,17 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
     },
     onError: (err) => {
       const e = resolveApiError(err)
+      if (e.code && REFERRAL_UNAVAILABLE_CODES.includes(e.code)) {
+        // NEW-435: the offer no longer holds. Generic wording; a fresh standard quote is shown and confirmed again.
+        if (REFERRAL_DEAD_CODES.includes(e.code)) {
+          forgetInvitation()
+          setInvitationId(null)
+        }
+        setReferralRefused(true)
+        setPriceChanged(true)
+        setFormError(null)
+        return
+      }
       if (e.code && QUOTE_CHANGED_CODES.includes(e.code)) {
         // A re-quote, not a retry of the old one: the member sees the new total and confirms it.
         setPriceChanged(true)
@@ -237,7 +286,13 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
                 {ERROR_COPY_FALLBACK.stale_quote.en}
               </p>
             )}
-            {quoteQuery.isLoading || (quoteQuery.isFetching && !quote) ? (
+            {referralNote && (
+              <p className="flex items-start gap-2 text-xs text-muted-foreground" data-testid="referral-unavailable-note">
+                <Info className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                {REFERRAL_COPY.unavailable}
+              </p>
+            )}
+            {!offerSettled || quoteQuery.isLoading || (quoteQuery.isFetching && !quote) ? (
               <Skeleton className="h-32 rounded-xl" aria-label="Getting the price…" />
             ) : quoteQuery.isError ? (
               <ErrorState error={quoteQuery.error} what="the price" onRetry={() => quoteQuery.refetch()} compact />

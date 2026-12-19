@@ -1,4 +1,5 @@
 import { MembershipPlan, PlanAudience, PricingOption } from '@/types'
+import type { QuoteReferral } from '@/lib/referral'
 
 /**
  * NEW-432: display helpers for server prices. Nothing here adds, subtracts, multiplies or rounds money:
@@ -49,10 +50,23 @@ export interface Quote {
   taxLine: QuoteLine | null
   total: MoneyValue
   period: { startDate: string; endDate: string } | null
+  /** NEW-435: the server's verdict on the referral invitation sent with the quote; absent when none was sent. */
+  referral: QuoteReferral | null
 }
 
 type Raw = Record<string, unknown>
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
+function readReferral(raw: unknown): QuoteReferral | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Raw
+  return {
+    eligible: r.eligible === true,
+    invitationId: typeof r.invitationId === 'string' ? r.invitationId : undefined,
+    partnerDisplayName: typeof r.partnerDisplayName === 'string' ? r.partnerDisplayName : undefined,
+    messageCode: typeof r.messageCode === 'string' ? r.messageCode : undefined,
+  }
+}
 
 /**
  * Reads a quote response. The NEW-432 shape is used as sent. The API before NEW-432 answered
@@ -75,6 +89,7 @@ export function readQuote(raw: unknown): Quote {
       taxLine: (q.taxLine as QuoteLine | null | undefined) ?? null,
       total: q.total as MoneyValue,
       period: (q.period as Quote['period']) ?? null,
+      referral: readReferral(q.referral),
     }
   }
   const legacyLine = (type: string, description: string, v: unknown): QuoteLine[] =>
@@ -96,6 +111,7 @@ export function readQuote(raw: unknown): Quote {
     taxLine: null,
     total: (q.total ?? q.totalPrice) as MoneyValue,
     period: null,
+    referral: null,
   }
 }
 

@@ -11,6 +11,8 @@ export interface CreateSubscriptionPayload {
   pricingOptionId?: string
   membershipType?: string
   quoteId?: string
+  /** NEW-435: the invitation the quote carried. The server rechecks it and reserves the slot. */
+  referralInvitationId?: string
 }
 
 export interface QuoteParams {
@@ -19,6 +21,8 @@ export interface QuoteParams {
   branchId: string
   pricingOptionId?: string
   membershipType?: string
+  /** NEW-435: the invited friend's invitation; the server decides whether it applies. */
+  referralInvitationId?: string
 }
 
 /** NEW-432: Buy Again keeps the option and type; the quote id binds the price the member confirmed. */
