@@ -15,6 +15,7 @@ import { meApi } from '@/lib/api/me'
 import { useToast } from '@/hooks/use-toast'
 import { formatCurrency, formatDate, getStatusColor } from '@/lib/utils'
 import { cn } from '@/lib/utils'
+import { servicePaymentTitle } from '@/components/features/service-payment-context'
 
 export default function AccountStatementPage() {
   const { toast } = useToast()
@@ -46,7 +47,7 @@ export default function AccountStatementPage() {
     ...rawPayments.map((p) => ({
       id: p.id,
       type: 'PAYMENT' as const,
-      description: p.paymentFor || 'Payment',
+      description: servicePaymentTitle(p) ?? (p.paymentFor || 'Payment'),
       amount: p.amount,
       status: p.status,
       date: p.createdAt,

@@ -19,6 +19,7 @@ import { EmptyState } from '@/components/features/empty-state'
 import { ErrorState, statusOf } from '@/components/features/error-state'
 import { GymMap } from '@/components/features/gym-map'
 import { SubscribeFlowDialog } from '@/components/features/subscribe-flow-dialog'
+import { ServicesSection } from '@/components/features/services-section'
 import { discoveryApi } from '@/lib/api/discovery'
 import { VerifiedCheck } from '@/components/features/verified-check'
 import { useAuth } from '@/hooks/use-auth'
@@ -318,6 +319,9 @@ export default function BranchDetailPage() {
             </div>
           )}
         </div>
+
+        {/* NEW-433: additional services (signed-in members) */}
+        <ServicesSection branchId={branch.id} branchName={branch.branchName} returnTo={`/gyms/${gymId}/branches/${branchId}`} />
 
         {/* Other Branches */}
         {otherBranches.length > 0 && (
