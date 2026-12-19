@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { cn } from '@/lib/utils'
+import { famText, familyOptions, sizeText } from '@/lib/families'
 import { audienceLabel, defaultOption, formatAmount, fromPrice, purchasableOptions } from '@/lib/pricing'
 
 interface PlanCardProps {
@@ -15,6 +16,8 @@ interface PlanCardProps {
   /** `option` is set when the plan has server pricing options; a plan without them is bought as before. */
   onSubscribe?: (plan: MembershipPlan, option?: PricingOption) => void
   highlighted?: boolean
+  /** NEW-434: starts the family flow for a FAMILY option that carries the server's family plan. */
+  onStartFamily?: (plan: MembershipPlan, option: PricingOption) => void
 }
 
 const defaultFeatures = [
@@ -23,7 +26,7 @@ const defaultFeatures = [
   'Free parking',
 ]
 
-export function PlanCard({ plan, onSubscribe, highlighted = false }: PlanCardProps) {
+export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily }: PlanCardProps) {
   const features = plan.features?.length ? plan.features : defaultFeatures
   // NEW-432: one card per plan; the durations are chips and every number on them is the server's.
   const options = purchasableOptions(plan)
@@ -32,6 +35,7 @@ export function PlanCard({ plan, onSubscribe, highlighted = false }: PlanCardPro
   const picked = options.find((o) => o.id === pickedId) ?? defaultOption(options)
   const currency = plan.currency
   const audienceBadge = audienceLabel(plan.audience)
+  const family = onStartFamily ? familyOptions(plan) : []
 
   return (
     <Card className={cn(
@@ -143,6 +147,23 @@ export function PlanCard({ plan, onSubscribe, highlighted = false }: PlanCardPro
           )}
         </ul>
       </CardContent>
+
+      {family.length > 0 && (
+        <CardContent className="pt-0" data-testid="plan-family">
+          {family.map((o) => (
+            <div key={o.id} className="rounded-xl border border-dashed p-3 space-y-1" data-testid={`family-option-${o.id}`}>
+              <p className="text-sm font-semibold">{famText('planTitle')} · {sizeText(o.familyPlan!)}</p>
+              {(o.familyPlan!.summary ?? []).map((line) => (
+                <p key={line} className="text-xs text-muted-foreground">{line}</p>
+              ))}
+              <p className="text-xs text-muted-foreground">{famText('priceRules')}</p>
+              <Button size="sm" variant="outline" className="w-full mt-2" onClick={() => onStartFamily?.(plan, o)}>
+                {famText('startFamily')}
+              </Button>
+            </div>
+          ))}
+        </CardContent>
+      )}
 
       <CardFooter>
         <Button

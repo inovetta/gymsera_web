@@ -148,6 +148,23 @@ export interface PricingOption {
   savings?: PlanSavings | null
   status?: string
   allowedActions?: Record<string, unknown>
+  /** NEW-434: on a FAMILY option, the server's family plan rules. Absent on an older API: the option is then not offered. */
+  familyPlan?: FamilyPlanInfo | null
+}
+
+/** NEW-434: what a traveller may see of a family plan. Sizes and text are the server's; the browser never derives a price from them. */
+export interface FamilyPlanInfo {
+  id: string
+  name?: string
+  capacity: number
+  minMembers?: number
+  maxMembers?: number
+  allowUnderfilledActivation?: boolean
+  pricingMethod?: string
+  /** Kept as sent. The browser never derives a price from it: the server's quote is the price. */
+  pricingRules?: unknown
+  /** Server-written lines describing the size/price rules, e.g. "2 members: 10% off". */
+  summary?: string[]
 }
 
 export interface PlanSavings {

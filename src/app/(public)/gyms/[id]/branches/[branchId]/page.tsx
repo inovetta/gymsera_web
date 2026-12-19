@@ -49,6 +49,16 @@ export default function BranchDetailPage() {
   })
 
 
+  // NEW-434: the family flow has its own pages; the draft is created there, once the payer confirms.
+  const handleStartFamily = (plan: MembershipPlan, option: PricingOption) => {
+    const target = `/traveler/families/new?businessId=${gymId}&branchId=${branchId}&planId=${plan.id}&optionId=${option.id}`
+    if (!isAuthenticated) {
+      router.push(`/auth/login?from=${encodeURIComponent(target)}`)
+      return
+    }
+    router.push(target)
+  }
+
   const handleSubscribe = (plan: MembershipPlan, option?: PricingOption) => {
     if (!isAuthenticated) {
       router.push(`/auth/login?from=/gyms/${gymId}/branches/${branchId}`)
@@ -313,6 +323,7 @@ export default function BranchDetailPage() {
                     plan={plan}
                     highlighted={i === 0 && branchPlans.length >= 2}
                     onSubscribe={handleSubscribe}
+                    onStartFamily={handleStartFamily}
                   />
                 </div>
               ))}
