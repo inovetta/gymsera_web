@@ -19,6 +19,7 @@ import { EmptyState } from '@/components/features/empty-state'
 import { ErrorState, statusOf } from '@/components/features/error-state'
 import { GymMap } from '@/components/features/gym-map'
 import { SubscribeFlowDialog } from '@/components/features/subscribe-flow-dialog'
+import { ServicesSection } from '@/components/features/services-section'
 import { discoveryApi } from '@/lib/api/discovery'
 import { VerifiedCheck } from '@/components/features/verified-check'
 import { useAuth } from '@/hooks/use-auth'
@@ -47,6 +48,16 @@ export default function BranchDetailPage() {
     enabled: !!gymId,
   })
 
+
+  // NEW-434: the family flow has its own pages; the draft is created there, once the payer confirms.
+  const handleStartFamily = (plan: MembershipPlan, option: PricingOption) => {
+    const target = `/traveler/families/new?businessId=${gymId}&branchId=${branchId}&planId=${plan.id}&optionId=${option.id}`
+    if (!isAuthenticated) {
+      router.push(`/auth/login?from=${encodeURIComponent(target)}`)
+      return
+    }
+    router.push(target)
+  }
 
   const handleSubscribe = (plan: MembershipPlan, option?: PricingOption) => {
     if (!isAuthenticated) {
@@ -312,12 +323,16 @@ export default function BranchDetailPage() {
                     plan={plan}
                     highlighted={i === 0 && branchPlans.length >= 2}
                     onSubscribe={handleSubscribe}
+                    onStartFamily={handleStartFamily}
                   />
                 </div>
               ))}
             </div>
           )}
         </div>
+
+        {/* NEW-433: additional services (signed-in members) */}
+        <ServicesSection branchId={branch.id} branchName={branch.branchName} returnTo={`/gyms/${gymId}/branches/${branchId}`} />
 
         {/* Other Branches */}
         {otherBranches.length > 0 && (

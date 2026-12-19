@@ -1,0 +1,69 @@
+'use client'
+
+import { Suspense } from 'react'
+import { useParams, useSearchParams } from 'next/navigation'
+import { useQuery } from '@tanstack/react-query'
+import { Users } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/features/empty-state'
+import { ErrorState } from '@/components/features/error-state'
+import { FamilyBuilder } from '@/components/features/family-builder'
+import { FamilyMemberView, FamilyView } from '@/components/features/family-view'
+import { discoveryApi } from '@/lib/api/discovery'
+import { familiesApi } from '@/lib/api/families'
+import { famText } from '@/lib/families'
+import { MembershipPlan } from '@/types'
+
+/**
+ * NEW-434: /traveler/families/:id (the notification deep link). GET /me/families/:id is live. An unpaid draft (PENDING) keeps
+ * the builder; the plan, gym and option come from the page link when it has them, otherwise from the draft in GET /me/families
+ * (businessId, membershipPlanId, pricingOptionId). Any other state shows My family.
+ */
+function FamilyPage() {
+  const { id } = useParams<{ id: string }>()
+  const sp = useSearchParams()
+
+  const detail = useQuery({ queryKey: ['my-family', id], queryFn: () => familiesApi.getFamily(id), retry: false })
+  const isDraft = detail.data?.family?.state === 'PENDING'
+  const needDraftRow = isDraft && !(sp.get('optionId') && sp.get('businessId'))
+  // A payer-only detail answers a member with 403/404: then the member's own row from the list is shown instead.
+  const status = (detail.error as { response?: { status?: number } } | null)?.response?.status
+  const notPayer = detail.isError && (status === 403 || status === 404)
+  const drafts = useQuery({ queryKey: ['my-families', 'all'], queryFn: () => familiesApi.listFamilies({ limit: 100 }), enabled: needDraftRow || notPayer, retry: false })
+  const row = (drafts.data?.families ?? []).find((f) => f.id === id)
+  const businessId = sp.get('businessId') || row?.businessId || ''
+  const planId = sp.get('planId') || row?.membershipPlanId || ''
+  const optionId = sp.get('optionId') || row?.pricingOptionId || detail.data?.family?.pricingOptionId || ''
+
+  const draftMode = isDraft && !!optionId && !!businessId
+  const business = useQuery({
+    queryKey: ['family-business', businessId],
+    queryFn: () => discoveryApi.getBusiness(businessId),
+    enabled: draftMode,
+  })
+  const plans: MembershipPlan[] = (business.data?.data as any)?.membershipPlans ?? []
+  const option = plans.flatMap((p) => p.pricingOptions ?? []).find((o) => o.id === optionId)
+  const plan = plans.find((p) => p.id === planId) ?? plans.find((p) => p.pricingOptions?.some((o) => o.id === optionId))
+
+  let body: React.ReactNode
+  if (detail.isLoading || ((needDraftRow || notPayer) && drafts.isLoading)) body = <Skeleton className="h-40 rounded-xl" />
+  else if (draftMode) {
+    body = business.isLoading ? <Skeleton className="h-40 rounded-xl" />
+      : option?.familyPlan ? <FamilyBuilder familyId={id} pricingOptionId={option.id} capacity={option.familyPlan.maxMembers ?? option.familyPlan.capacity} currency={option.currency || plan?.currency} businessId={businessId} serverMembers={detail.data?.members} onRosterChanged={() => detail.refetch()} />
+      : <EmptyState icon={Users} title={famText('myFamily')} description={famText('notAvailable')} />
+  } else if (notPayer && row?.role === 'MEMBER') {
+    body = <FamilyMemberView familyId={id} row={row} />
+  } else if (detail.isError) body = <ErrorState error={detail.error} what="this family" onRetry={() => detail.refetch()} />
+  else if (detail.data) body = <FamilyView familyId={id} detail={detail.data} onChanged={() => detail.refetch()} />
+
+  return (
+    <div className="p-6 max-w-2xl mx-auto space-y-6">
+      <h1 className="text-2xl font-bold">{famText('myFamily')}</h1>
+      {body}
+    </div>
+  )
+}
+
+export default function FamilyDetailPage() {
+  return <Suspense fallback={<div className="p-6"><Skeleton className="h-40 rounded-xl" /></div>}><FamilyPage /></Suspense>
+}

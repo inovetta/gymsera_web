@@ -25,6 +25,7 @@ import { EmptyState } from '@/components/features/empty-state'
 import { ErrorState, statusOf } from '@/components/features/error-state'
 import { GymMap } from '@/components/features/gym-map'
 import { SubscribeFlowDialog } from '@/components/features/subscribe-flow-dialog'
+import { GymServicesSection } from '@/components/features/services-section'
 import { discoveryApi } from '@/lib/api/discovery'
 import { VerifiedCheck } from '@/components/features/verified-check'
 import { useAuth } from '@/hooks/use-auth'
@@ -393,6 +394,9 @@ export default function GymDetailPage() {
                 </div>
               </div>
             )}
+
+            {/* NEW-433: additional services (signed-in members; per branch) */}
+            <GymServicesSection branches={branches} returnTo={`/gyms/${id}`} />
           </TabsContent>
 
           {/* ── Branches Tab ── */}

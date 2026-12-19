@@ -34,7 +34,14 @@ export function QuoteBreakdown({ quote, currency, title }: { quote: Quote; curre
             </div>
           ) : (
           <div key={`${line.type}-${i}`} className="flex justify-between gap-3 text-sm" data-testid={`quote-line-${line.type}`}>
-            <span className="text-muted-foreground">{line.description}</span>
+            <span className="text-muted-foreground">
+              {line.memberName && (
+                <span className="block font-medium text-foreground" data-testid="quote-line-member">
+                  {typeof line.slotNumber === 'number' ? `${line.slotNumber}. ` : ''}{line.memberName}
+                </span>
+              )}
+              {line.description}
+            </span>
             <span className="font-medium shrink-0">{formatAmount(line.amount, cur)}</span>
           </div>
           )
