@@ -263,15 +263,15 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
 
         {step === 'review' && (
           <div className="space-y-4 py-2">
-            <div className="flex items-center gap-3 bg-primary/5 border border-primary/20 rounded-xl px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3 bg-primary/5 border border-primary/20 rounded-xl px-4 py-3">
               <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                 <span className="text-sm font-bold text-primary">{branch.branchName.charAt(0)}</span>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold">{branch.branchName}</p>
+              <div className="flex-1 min-w-[9rem]">
+                <p className="text-sm font-semibold break-words">{branch.branchName}</p>
                 {branch.address && (
-                  <p className="text-xs text-muted-foreground truncate flex items-center gap-1 mt-0.5">
-                    <MapPin className="h-3 w-3 shrink-0" />{branch.address}
+                  <p className="text-xs text-muted-foreground flex items-start gap-1 mt-0.5 break-words">
+                    <MapPin className="h-3 w-3 shrink-0 mt-0.5" />{branch.address}
                   </p>
                 )}
               </div>
@@ -337,9 +337,9 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
               <div className="space-y-2">
                 <p className="text-sm font-bold">Pay with wallet</p>
                 {wallets.map((w) => (
-                  <div key={w.id} className="flex justify-between rounded-xl border px-4 py-3 text-sm">
+                  <div key={w.id} className="flex justify-between gap-3 rounded-xl border px-4 py-3 text-sm">
                     <span className="font-semibold">{w.title}</span>
-                    <span className="text-muted-foreground">{w.number}</span>
+                    <span className="text-muted-foreground min-w-0 break-all text-end">{w.number}</span>
                   </div>
                 ))}
               </div>
@@ -379,7 +379,7 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
           </div>
         )}
 
-        {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+        {formError && <p role="alert" className="text-sm text-destructive break-words">{formError}</p>}
 
         <DialogFooter>
           {step === 'review' && (
@@ -417,9 +417,9 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium capitalize">{value}</span>
+    <div className="flex justify-between gap-3 text-sm">
+      <span className="text-muted-foreground shrink-0">{label}</span>
+      <span className="font-medium capitalize min-w-0 break-words text-end">{value}</span>
     </div>
   )
 }

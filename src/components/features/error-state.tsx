@@ -48,15 +48,15 @@ export function ErrorState({ error, what, onRetry, compact = false }: ErrorState
     <div
       role="alert"
       data-testid="error-state"
-      className={`flex flex-col items-center justify-center px-4 text-center ${compact ? 'py-8' : 'py-16'}`}
+      className={`flex min-w-0 flex-col items-center justify-center px-4 text-center ${compact ? 'py-8' : 'py-16'}`}
     >
       <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
         <Icon className="h-6 w-6 text-destructive" aria-hidden="true" />
       </div>
-      <p className="max-w-md text-sm text-foreground">{message}</p>
+      <p className="max-w-md break-words text-sm text-foreground">{message}</p>
       {resolved.requestId && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Reference: <span className="font-mono">{resolved.requestId}</span>
+        <p className="mt-2 max-w-full break-words text-xs text-muted-foreground">
+          Reference: <span className="break-all font-mono">{resolved.requestId}</span>
         </p>
       )}
       {!forbidden && onRetry && isRetryable(error) && (
