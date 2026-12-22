@@ -17,7 +17,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/features/error-state'
 import { DataExportCard } from '@/components/features/data-export-card'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { meApi } from '@/lib/api/me'
+import { genderText, safeReturnTo } from '@/lib/account-gender'
 import { fitnessFormValues, fitnessUpdatePayload } from '@/lib/profile-fitness'
 import { useAuthStore } from '@/stores/auth.store'
 import { useToast } from '@/hooks/use-toast'
@@ -52,9 +55,16 @@ type PasswordFormData = z.infer<typeof passwordSchema>
 export default function ProfilePage() {
   const { toast } = useToast()
   // The privacy page links to /profile?tab=data. Read it after mount (no Suspense boundary needed).
+  const router = useRouter()
   const [tab, setTab] = useState('personal')
+  const [returnTo, setReturnTo] = useState<string | null>(null)
+  const [genderSaved, setGenderSaved] = useState(false)
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('tab') === 'data') setTab('data')
+    const q = new URLSearchParams(window.location.search)
+    const wanted = q.get('tab')
+    if (wanted === 'data' || wanted === 'fitness') setTab(wanted)
+    // A traveller sent here to set their gender comes back to the plan afterwards (same-site paths only).
+    setReturnTo(safeReturnTo(q.get('returnTo')))
   }, [])
   const queryClient = useQueryClient()
   const setUser = useAuthStore((s) => s.setUser)
@@ -94,9 +104,17 @@ export default function ProfilePage() {
 
   const updateFitnessMutation = useMutation({
     mutationFn: (data: FitnessFormData) => meApi.updateProfile(fitnessUpdatePayload(data)),
-    onSuccess: (response) => {
+    onSuccess: (response, data) => {
       if (response.data?.profile) setUser(response.data.profile)
-      toast({ title: 'Fitness profile updated!', variant: 'success' })
+      queryClient.invalidateQueries({ queryKey: ['my-profile'] })
+      if (response.data?.profile?.profile?.gender || data.gender) {
+        // The gender lives on the account: say so, and take the traveller back to the plan they were buying.
+        setGenderSaved(true)
+        toast({ title: genderText('savedTitle'), description: genderText('savedBody'), variant: 'success' })
+        if (returnTo) router.push(returnTo)
+      } else {
+        toast({ title: 'Fitness profile updated!', variant: 'success' })
+      }
     },
     onError: () => toast({ title: 'Failed to update fitness profile', variant: 'destructive' }),
   })
@@ -248,13 +266,23 @@ export default function ProfilePage() {
               <CardTitle className="text-base">Fitness Profile</CardTitle>
             </CardHeader>
             <CardContent>
+              {returnTo && !genderSaved && (
+                <p className="mb-4 rounded-lg border bg-muted/40 px-3 py-2 text-sm" data-testid="gender-return-banner">{genderText('returnBanner')}</p>
+              )}
+              {genderSaved && (
+                <div role="status" className="mb-4 space-y-1 rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-sm" data-testid="gender-saved">
+                  <p className="font-medium">{genderText('savedTitle')}</p>
+                  <p>{genderText('savedBody')}</p>
+                  {returnTo && <Link href={returnTo} className="font-medium text-primary underline">{genderText('savedReturn')}</Link>}
+                </div>
+              )}
               <form onSubmit={fitnessForm.handleSubmit((data) => updateFitnessMutation.mutate(data))} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <Label className="mb-2 block">Gender</Label>
-                    <Select value={fitnessForm.watch('gender') || ''} onValueChange={(v) => fitnessForm.setValue('gender', v)}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select gender" />
+                    <Label htmlFor="gender" className="mb-2 block">Gender</Label>
+                    <Select value={fitnessForm.watch('gender') || ''} onValueChange={(v) => { setGenderSaved(false); fitnessForm.setValue('gender', v) }}>
+                      <SelectTrigger id="gender" aria-describedby="gender-helper">
+                        <SelectValue placeholder={genderText('fieldPlaceholder')} />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="MALE">Male</SelectItem>
@@ -262,6 +290,7 @@ export default function ProfilePage() {
                         <SelectItem value="OTHER">Prefer not to say</SelectItem>
                       </SelectContent>
                     </Select>
+                    <p id="gender-helper" className="mt-1.5 text-xs text-muted-foreground break-words" data-testid="gender-helper">{genderText('fieldHelper')}</p>
                   </div>
                   <div>
                     <Label htmlFor="dob" className="mb-2 block">Date of Birth</Label>

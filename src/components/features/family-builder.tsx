@@ -12,6 +12,8 @@ import { FamilyPayment } from '@/components/features/family-payment'
 import { QuoteBreakdown } from '@/components/features/quote-breakdown'
 import { CheckoutResult, familiesApi } from '@/lib/api/families'
 import { ERROR_COPY_FALLBACK, resolveApiError } from '@/lib/api/error-copy'
+import { AccountGenderNotice, genderIssueOf } from '@/components/features/account-gender-notice'
+import { GenderIssueCode, genderText } from '@/lib/account-gender'
 import {
   famText, FamilyMemberRow, newKey, notReadySlots, NotReadySlot, RELATIONSHIPS, slotStateText,
 } from '@/lib/families'
@@ -40,6 +42,7 @@ interface Props {
 export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, businessId, serverMembers, onRosterChanged }: Props) {
   const [blocked, setBlocked] = useState<NotReadySlot[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [genderIssue, setGenderIssue] = useState<GenderIssueCode | null>(null)
   const [wantQuote, setWantQuote] = useState(false)
   const [priceChanged, setPriceChanged] = useState(false)
   const [done, setDone] = useState<CheckoutResult | null>(null)
@@ -64,7 +67,7 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
       if (!attempt.current || attempt.current.quoteId !== quote.quoteId) attempt.current = { quoteId: quote.quoteId, key: newKey() }
       return familiesApi.checkout({ familyId, quoteId: quote.quoteId, idempotencyKey: attempt.current.key })
     },
-    onSuccess: (res) => { setDone(res ?? {}); setError(null); setPriceChanged(false) },
+    onSuccess: (res) => { setDone(res ?? {}); setError(null); setGenderIssue(null); setPriceChanged(false) },
     onError: (err) => {
       const ready = notReadySlots(err)
       if (ready) { setBlocked(ready); setWantQuote(false); return }
@@ -73,6 +76,8 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
         attempt.current = null // a changed quote is a new attempt
         setPriceChanged(true); setError(null); quoteQuery.refetch(); return
       }
+      const g = genderIssueOf(err)
+      if (g) { setGenderIssue(g); setError(null); return }
       setError(e.message) // any other failure keeps the key, so a retry is the same attempt
     },
   })
@@ -101,6 +106,7 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
 
   return (
     <div className="space-y-6">
+      <p className="text-xs text-muted-foreground" data-testid="family-own-gender">{genderText('familyOwnGender')}</p>
       <ol className="space-y-3" data-testid="family-slots">
         <li className="rounded-xl border bg-white p-4 text-sm flex items-center gap-2">
           <Users className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -141,10 +147,11 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
           {quoteQuery.isLoading || (quoteQuery.isFetching && !quote) ? (
             <Skeleton className="h-32 rounded-xl" aria-label="Getting the price…" />
           ) : quoteQuery.isError && !quoteBlocked ? (
-            <ErrorState error={quoteQuery.error} what="the family price" onRetry={() => quoteQuery.refetch()} compact />
+            <ErrorState error={quoteQuery.error} what="the family price" onRetry={() => quoteQuery.refetch()} compact genderContext="family" />
           ) : quote ? (
             <>
               <QuoteBreakdown quote={quote} currency={currency} />
+              {genderIssue && <AccountGenderNotice code={genderIssue} context="family" onRetry={() => { setGenderIssue(null); checkout.mutate() }} />}
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               <Button loading={checkout.isPending || (priceChanged && quoteQuery.isFetching)} disabled={!quote.quoteId} onClick={() => checkout.mutate()} data-testid="family-confirm">
                 {priceChanged ? famText('confirmNew') : famText('confirm')}

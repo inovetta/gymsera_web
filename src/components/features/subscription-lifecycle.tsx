@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/alert-dialog'
 import { subscriptionsApi, ReminderDays } from '@/lib/api/subscriptions'
 import { ERROR_COPY_FALLBACK, resolveApiError } from '@/lib/api/error-copy'
+import { AccountGenderNotice, genderIssueOf } from '@/components/features/account-gender-notice'
+import { GenderIssueCode } from '@/lib/account-gender'
 import { newRequestId } from '@/lib/api/request-id'
 import { useToast } from '@/hooks/use-toast'
 import { formatCalendarDate, formatCurrency, cn } from '@/lib/utils'
@@ -160,6 +162,8 @@ function SubscriptionActionsInner({ subscription, subscriptionId }: Subscription
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   // One key per open dialog: a double tap or a retry cannot create a second request.
   const [idempotencyKey, setIdempotencyKey] = useState('')
+  // Renewal refused for the account's gender (409 / 503): explained inside the dialog, never a raw code.
+  const [renewGenderIssue, setRenewGenderIssue] = useState<GenderIssueCode | null>(null)
 
   const refresh = () => QUERY_KEYS.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }))
   const fail = (title: string) => (error: unknown) =>
@@ -242,6 +246,7 @@ function SubscriptionActionsInner({ subscription, subscriptionId }: Subscription
       }),
     onSuccess: () => {
       setRenewPriceChanged(false)
+      setRenewGenderIssue(null)
       toast({ title: 'Renewal requested', description: 'It starts after your current period, once the gym approves and you pay.', variant: 'success' })
       setBuyAgainOpen(false)
       refresh()
@@ -254,6 +259,8 @@ function SubscriptionActionsInner({ subscription, subscriptionId }: Subscription
         renewQuote.refetch()
         return
       }
+      const g = genderIssueOf(e)
+      if (g) { setRenewGenderIssue(g); return }
       fail('Could not request the renewal')(e)
       setBuyAgainOpen(false)
       refresh()
@@ -275,7 +282,7 @@ function SubscriptionActionsInner({ subscription, subscriptionId }: Subscription
             variant="success"
             className="gap-1"
             loading={buyAgainMutation.isPending}
-            onClick={() => { setRenewPriceChanged(false); setBuyAgainOpen(true) }}
+            onClick={() => { setRenewPriceChanged(false); setRenewGenderIssue(null); setBuyAgainOpen(true) }}
           >
             <RefreshCw className="h-3 w-3" />
             Buy Again
@@ -453,6 +460,8 @@ function SubscriptionActionsInner({ subscription, subscriptionId }: Subscription
           </AlertDialogHeader>
           {renewQuote.isLoading || (renewQuote.isFetching && !quote) ? (
             <Skeleton className="h-24 rounded-xl" aria-label="Getting the price…" />
+          ) : renewQuote.isError && genderIssueOf(renewQuote.error) ? (
+            <AccountGenderNotice code={genderIssueOf(renewQuote.error)!} context="renew" onRetry={() => renewQuote.refetch()} />
           ) : renewQuote.isError ? (
             <p role="alert" className="text-sm text-destructive">
               {resolveApiError(renewQuote.error).message}{' '}
@@ -461,6 +470,9 @@ function SubscriptionActionsInner({ subscription, subscriptionId }: Subscription
           ) : quote ? (
             <QuoteBreakdown quote={quote} currency={currency} />
           ) : null}
+          {renewGenderIssue && (
+            <AccountGenderNotice code={renewGenderIssue} context="renew" onRetry={() => { setRenewGenderIssue(null); buyAgainMutation.mutate() }} />
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Not now</AlertDialogCancel>
             <AlertDialogAction

@@ -296,10 +296,11 @@ describe('plan audience (NEW-432)', () => {
     expect('profileGenderMissing' in ((await discoveryApi.getBusiness('gym-1')).data as any)).toBe(false)
   })
 
-  it('the profile note says why only Everyone plans show and links to the profile', () => {
-    wrap(<ProfileGenderNote />)
-    expect(screen.getByTestId('profile-gender-note')).toHaveTextContent('plans for everyone only')
-    expect(screen.getByRole('link', { name: 'Complete your profile' })).toHaveAttribute('href', '/profile')
+  it('the profile note says women and men plans are shown, asks to set the gender before buying, and links to the profile', () => {
+    wrap(<ProfileGenderNote returnTo="/gyms/g1/branches/b1" />)
+    expect(screen.getByTestId('profile-gender-note')).toHaveTextContent('Set your gender in your profile before you buy')
+    expect(screen.getByTestId('profile-gender-note')).not.toHaveTextContent('everyone only')
+    expect(screen.getByRole('link', { name: 'Set your gender' })).toHaveAttribute('href', '/profile?tab=fitness&returnTo=%2Fgyms%2Fg1%2Fbranches%2Fb1')
   })
 
   it('plan_audience_mismatch has the contract sentence in English and Urdu and Arabic copy (ur and ar need native review)', () => {
@@ -313,14 +314,15 @@ describe('plan audience (NEW-432)', () => {
     }
   })
 
-  it('a plan_audience_mismatch on purchase shows the sentence and creates nothing, with no re-quote loop', async () => {
+  it('a plan_audience_mismatch on purchase shows the audience message and creates nothing, with no re-quote loop', async () => {
     const get = vi.spyOn(subscriptionsApi, 'getQuote').mockResolvedValue(readQuote(quote()))
     const create = vi.spyOn(subscriptionsApi, 'createSubscription').mockRejectedValue(failure('plan_audience_mismatch'))
     wrap(<SubscribeFlowDialog open onOpenChange={() => {}} plan={{ ...plan, audience: 'WOMEN' }} option={plan.pricingOptions[1]} branch={branch} businessId="gym-1" />)
     await screen.findByTestId('quote-total')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continue to payment' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }))
-    expect(await screen.findByText('This member does not match the plan audience.')).toBeInTheDocument()
+    // ACCOUNT-GENDER: a clear audience message (own panel), not the server's member-centred sentence.
+    expect(await screen.findByTestId('plan-audience-mismatch')).toHaveTextContent('This plan is for a different audience than the gender saved on your account. Please choose another plan.')
     expect(screen.queryByTestId('price-changed-notice')).toBeNull()
     expect(create).toHaveBeenCalledTimes(1)
     expect(get).toHaveBeenCalledTimes(1)

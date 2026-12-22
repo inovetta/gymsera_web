@@ -300,7 +300,7 @@ export default function BranchDetailPage() {
             </h2>
             <span className="text-sm text-muted-foreground">{branchPlans.length} plan{branchPlans.length !== 1 ? 's' : ''} available</span>
           </div>
-          {isAuthenticated && gym?.profileGenderMissing && <ProfileGenderNote />}
+          {isAuthenticated && gym?.profileGenderMissing && <ProfileGenderNote returnTo={`/gyms/${gymId}/branches/${branchId}`} />}
           <p className="text-sm text-muted-foreground mb-5">
             Subscribe to <span className="font-medium text-foreground">{branch.branchName}</span> — select the plan that works for you
           </p>
