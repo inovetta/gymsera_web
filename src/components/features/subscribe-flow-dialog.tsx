@@ -18,6 +18,8 @@ import { ERROR_COPY_FALLBACK, resolveApiError } from '@/lib/api/error-copy'
 import { MembershipPlan, PricingOption } from '@/types'
 import { formatCurrency } from '@/lib/utils'
 import { QuoteBreakdown } from '@/components/features/quote-breakdown'
+import { AccountGenderNotice, genderIssueOf } from '@/components/features/account-gender-notice'
+import { GenderIssueCode } from '@/lib/account-gender'
 
 /**
  * Phase 7 P9c (B): the website books a plan the way the app does
@@ -72,6 +74,8 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
   const [proof, setProof] = useState<File | null>(null)
   const [proofError, setProofError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  // The account-gender answers (409 / 503) get their own panel with a way forward, not a red sentence.
+  const [genderIssue, setGenderIssue] = useState<GenderIssueCode | null>(null)
   const [sentWithProof, setSentWithProof] = useState(false)
   // Set when the server says the quote no longer matches: the new total must be confirmed again.
   const [priceChanged, setPriceChanged] = useState(false)
@@ -90,6 +94,7 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
     setProof(null)
     setProofError(null)
     setFormError(null)
+    setGenderIssue(null)
     setPriceChanged(false)
     setReferralRefused(false)
   }, [open, plan?.id, option?.id, branch?.id])
@@ -169,6 +174,7 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
       const amount = Number(res.data.payment?.amount ?? 0)
       setBooking({ subscriptionId: res.data.subscription.id, amount, currency: res.data.payment?.currency })
       setFormError(null)
+      setGenderIssue(null)
       setPriceChanged(false)
       // A free plan needs no payment (the app skips the payment request too).
       if (amount === 0) {
@@ -198,6 +204,9 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
         quoteQuery.refetch()
         return
       }
+      const g = genderIssueOf(err)
+      if (g) { setGenderIssue(g); setFormError(null); return }
+      setGenderIssue(null)
       setFormError(e.message)
     },
   })
@@ -379,6 +388,9 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
           </div>
         )}
 
+        {genderIssue && (
+          <AccountGenderNotice code={genderIssue} onRetry={() => { setGenderIssue(null); book.mutate() }} onChoosePlan={() => onOpenChange(false)} />
+        )}
         {formError && <p role="alert" className="text-sm text-destructive break-words">{formError}</p>}
 
         <DialogFooter>

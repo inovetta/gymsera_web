@@ -1,15 +1,16 @@
 import Link from 'next/link'
+import { genderProfileHref, genderText } from '@/lib/account-gender'
 
 /**
- * NEW-432 audience: the server lists Everyone plans only for a signed-in visitor whose profile has no gender
- * (`profileGenderMissing: true`). This tells them why, and where to fix it. Nothing here decides who may buy.
+ * Account gender (PR #286): the server now lists plans for women and men to a signed-in visitor whose account has
+ * no gender (`profileGenderMissing: true`), and asks for the gender when they buy. This tells them where to set it,
+ * and brings them back to this page afterwards. Nothing here decides who may buy.
  */
-export function ProfileGenderNote() {
+export function ProfileGenderNote({ returnTo }: { returnTo?: string }) {
   return (
-    <p className="text-sm mb-5 rounded-lg border bg-muted/40 px-3 py-2" data-testid="profile-gender-note">
-      You are seeing plans for everyone only.{' '}
-      <Link href="/profile" className="font-medium text-primary underline">Complete your profile</Link>{' '}
-      to see the plans for women or men that you can buy.
+    <p className="text-sm mb-5 rounded-lg border bg-muted/40 px-3 py-2 break-words" data-testid="profile-gender-note">
+      {genderText('browseNote')}{' '}
+      <Link href={genderProfileHref(returnTo)} className="font-medium text-primary underline">{genderText('browseNoteAction')}</Link>
     </p>
   )
 }

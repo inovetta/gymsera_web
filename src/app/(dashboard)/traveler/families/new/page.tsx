@@ -11,6 +11,7 @@ import { ErrorState } from '@/components/features/error-state'
 import { discoveryApi } from '@/lib/api/discovery'
 import { familiesApi } from '@/lib/api/families'
 import { resolveApiError } from '@/lib/api/error-copy'
+import { genderText } from '@/lib/account-gender'
 import { famText, sizeText } from '@/lib/families'
 import { MembershipPlan, PricingOption } from '@/types'
 
@@ -55,6 +56,7 @@ function NewFamily() {
         <p className="text-xs text-muted-foreground">{famText('priceRules')}</p>
       </div>
       <p className="text-sm text-muted-foreground">{famText('createHint')}</p>
+      <p className="text-xs text-muted-foreground" data-testid="family-own-gender">{genderText('familyOwnGender')}</p>
       {create.isError && <p role="alert" className="text-sm text-destructive">{resolveApiError(create.error).message}</p>}
       <Button loading={create.isPending} onClick={() => create.mutate()} data-testid="family-create">{famText('create')}</Button>
     </div>

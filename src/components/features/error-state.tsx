@@ -3,6 +3,8 @@
 import { AlertTriangle, RefreshCw, ShieldOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { resolveApiError } from '@/lib/api/error-copy'
+import { AccountGenderNotice, genderIssueOf } from '@/components/features/account-gender-notice'
+import { GenderContext } from '@/lib/account-gender'
 
 interface ErrorStateProps {
   /** The error a query or mutation threw. */
@@ -13,6 +15,8 @@ interface ErrorStateProps {
   onRetry?: () => void
   /** Smaller layout for one failed section of a page (spec §2.5 "Partial"). */
   compact?: boolean
+  /** Wording of the account-gender notice when that is the failure (purchase, renewal or family). */
+  genderContext?: GenderContext
 }
 
 /** HTTP status of a failed request, or null when it never reached the server. */
@@ -31,7 +35,9 @@ function isRetryable(error: unknown): boolean {
  * the shared copy table, Retry only when a retry can help, and the request id to quote to support.
  * A 403 never shows raw: it says what is missing.
  */
-export function ErrorState({ error, what, onRetry, compact = false }: ErrorStateProps) {
+export function ErrorState({ error, what, onRetry, compact = false, genderContext = 'buy' }: ErrorStateProps) {
+  const genderIssue = genderIssueOf(error)
+  if (genderIssue) return <AccountGenderNotice code={genderIssue} context={genderContext} onRetry={onRetry} />
   const status = statusOf(error)
   const forbidden = status === 403
   const resolved = resolveApiError(error)
