@@ -35,7 +35,15 @@ const cursorConfig = (p?: CursorParams) => {
   if (p?.cursor) params.cursor = p.cursor
   return Object.keys(params).length ? { params } : {}
 }
-export const isCursorRejected = (err: unknown) => resolveApiError(err).code === 'family_cursor_invalid'
+/**
+ * A bad or expired cursor. Matched on the error CODE (or a "cursor invalid/expired" message), never on the HTTP status:
+ * the server documents 422 but it may arrive as 400. The cursor itself stays an opaque string we only pass back.
+ */
+export const isCursorRejected = (err: unknown) => {
+  const { code, message } = resolveApiError(err)
+  if (code === 'family_cursor_invalid') return true
+  return /cursor/i.test(message || '') && /(invalid|expired)/i.test(message || '')
+}
 export const WALK_MAX_PAGES = 5
 
 /** Follow cursors until `match` finds a row; at most WALK_MAX_PAGES pages. A rejected cursor restarts once from the first page. */

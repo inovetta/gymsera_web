@@ -11,7 +11,11 @@ import { formatDate } from '@/lib/utils'
 import { useState } from 'react'
 
 /** NEW-434: one invitation for the invited person: accept or decline. Only the payer's name and plan are shown. */
-export function FamilyInvitationCard({ invitation }: { invitation: InboxInvitation }) {
+export function FamilyInvitationCard({ invitation, onHandled }: {
+  invitation: InboxInvitation
+  /** Called after a successful accept or decline, so the inbox can reload from the first page. */
+  onHandled?: (r: { kind: 'accepted' | 'declined'; invitation: InboxInvitation; familyId?: string }) => void
+}) {
   const qc = useQueryClient()
   const [outcome, setOutcome] = useState<{ kind: 'accepted'; familyId: string } | { kind: 'declined' } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -19,8 +23,10 @@ export function FamilyInvitationCard({ invitation }: { invitation: InboxInvitati
   const settle = (kind: 'accepted' | 'declined') => ({
     onSuccess: (r: unknown) => {
       setError(null)
-      setOutcome(kind === 'accepted' ? { kind, familyId: (r as { familyId: string }).familyId } : { kind })
+      const familyId = kind === 'accepted' ? (r as { familyId: string }).familyId : undefined
+      setOutcome(kind === 'accepted' ? { kind, familyId: familyId as string } : { kind })
       qc.invalidateQueries({ queryKey: ['family-invitations'] })
+      onHandled?.({ kind, invitation, familyId })
     },
     onError: (err: unknown) => setError(resolveApiError(err).message),
   })

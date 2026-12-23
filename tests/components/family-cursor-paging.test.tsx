@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import FamiliesPage from '@/app/(dashboard)/traveler/families/page'
 import FamilyInvitationsPage from '@/app/(dashboard)/traveler/family-invitations/page'
@@ -21,7 +21,7 @@ const wrap = (ui: React.ReactElement) =>
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
 const fam = (id: string) => ({ id, familyId: id, state: 'ACTIVE', role: 'PAYER', planName: `Plan ${id}`, branchName: 'Main' }) as any
 const inv = (id: string) => ({ id, state: 'INVITED', expiresAt: '2099-01-01T00:00:00Z', payerName: 'Sara K.', planName: 'Gold' }) as any
-const cursorError = () => ({ response: { status: 422, data: { success: false, message: 'The family list cursor is invalid.', error: { code: 'family_cursor_invalid', message: 'The family list cursor is invalid.' } } } })
+const cursorError = (status = 422) => ({ response: { status, data: { success: false, message: 'The family list cursor is invalid.', error: { code: 'family_cursor_invalid', message: 'The family list cursor is invalid.' } } } })
 const SHOW_MORE = { name: FAMILY_COPY.showMore.en }
 
 beforeEach(() => { vi.restoreAllMocks() })
@@ -194,5 +194,72 @@ describe('API: only cursor and limit are sent', () => {
     const cfg = get.mock.calls.at(-1)![1] as any
     expect(cfg.params).not.toHaveProperty('page')
     expect(cfg.params).not.toHaveProperty('offset')
+  })
+})
+
+describe.each([400, 422])('bad or expired cursor arriving as HTTP %i', (status) => {
+  it('families list: matched on the code, reloads from the first page', async () => {
+    const list = vi.spyOn(familiesApi, 'listFamilies').mockImplementation(async (p: any) => {
+      if (p?.cursor === 'old') throw cursorError(status)
+      return { families: [fam('f1')], hasMore: true, nextCursor: 'old' } as any
+    })
+    wrap(<FamiliesPage />)
+    await screen.findByTestId('family-f1')
+    fireEvent.click(screen.getByRole('button', SHOW_MORE))
+    await screen.findByTestId('list-reloaded')
+    expect(list.mock.calls.at(-1)![0]).toEqual({ cursor: undefined, limit: 10 })
+  })
+
+  it('invitation inbox: matched on the code, reloads from the first page', async () => {
+    const page = vi.spyOn(familiesApi, 'listInvitationsPage').mockImplementation(async (_o: any, p: any) => {
+      if (p?.cursor) throw cursorError(status)
+      return { invitations: [inv('a')], hasMore: true, nextCursor: 'old' } as any
+    })
+    wrap(<FamilyInvitationsPage />)
+    await screen.findByTestId('family-invitation-a')
+    fireEvent.click(screen.getByRole('button', SHOW_MORE))
+    await screen.findByTestId('list-reloaded')
+    expect(page.mock.calls.at(-1)![1]).toEqual({ cursor: undefined, limit: 20 })
+  })
+
+  it('invitation by id: restarts from the first page', async () => {
+    let rejected = false
+    const page = vi.spyOn(familiesApi, 'listInvitationsPage').mockImplementation(async (_o: any, p: any) => {
+      if (!p?.cursor) return { invitations: [rejected ? inv('inv-target') : inv('x1')], hasMore: !rejected, nextCursor: rejected ? null : 'c1' } as any
+      rejected = true
+      throw cursorError(status)
+    })
+    wrap(<FamilyInvitationPage />)
+    await screen.findByTestId('family-invitation-inv-target')
+    expect(page.mock.calls.filter((c) => !(c[1] as any)?.cursor).length).toBe(2)
+  })
+})
+
+describe('isCursorRejected', () => {
+  it('uses the code or a cursor invalid/expired message, never the status', async () => {
+    const { isCursorRejected } = await import('@/lib/api/families')
+    expect(isCursorRejected({ response: { status: 400, data: { error: { code: 'family_cursor_invalid' } } } })).toBe(true)
+    expect(isCursorRejected({ response: { status: 422, data: { code: 'family_cursor_invalid' } } })).toBe(true)
+    expect(isCursorRejected({ response: { status: 400, data: { message: 'Cursor invalid or expired' } } })).toBe(true)
+    expect(isCursorRejected({ response: { status: 422, data: { error: { code: 'family_list_window_exceeded', message: 'Too many.' } } } })).toBe(false)
+    expect(isCursorRejected({ response: { status: 400, data: { error: { code: 'validation_error' } } } })).toBe(false)
+  })
+})
+
+describe('invitation inbox: refresh after accept or decline', () => {
+  it.each(['accept', 'decline'] as const)('%s reloads from the first page and the handled invitation disappears', async (act) => {
+    let handled = false
+    const page = vi.spyOn(familiesApi, 'listInvitationsPage').mockImplementation(async () =>
+      (handled ? { invitations: [inv('b')], hasMore: false, nextCursor: null } : { invitations: [inv('a'), inv('b')], hasMore: true, nextCursor: 'c1' }) as any)
+    vi.spyOn(familiesApi, 'accept').mockImplementation(async () => { handled = true; return { familyId: 'fam-1' } as any })
+    vi.spyOn(familiesApi, 'decline').mockImplementation(async () => { handled = true; return {} as any })
+    wrap(<FamilyInvitationsPage />)
+    const card = await screen.findByTestId('family-invitation-a')
+    fireEvent.click(within(card).getByRole('button', { name: act === 'accept' ? 'Accept' : 'Decline' }))
+    await screen.findByTestId('invitation-handled')
+    await waitFor(() => expect(screen.queryByTestId('family-invitation-a')).toBeNull())
+    expect(screen.getByTestId('family-invitation-b')).toBeTruthy()
+    expect(page.mock.calls.length).toBe(2)
+    expect(page.mock.calls[1][1]).toEqual({ cursor: undefined, limit: 20 })
   })
 })
