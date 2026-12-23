@@ -52,7 +52,7 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
 
   const quoteQuery = useQuery({
     queryKey: ['family-quote', familyId, pricingOptionId],
-    queryFn: () => familiesApi.quote({ familyId, pricingOptionId }),
+    queryFn: () => familiesApi.quote({ familyId, pricingOptionId }, businessId),
     enabled: wantQuote && !done,
     gcTime: 0, staleTime: 0, retry: false, refetchOnWindowFocus: false,
   })
@@ -65,7 +65,7 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
     mutationFn: async () => {
       if (!quote?.quoteId) throw new Error('no quote')
       if (!attempt.current || attempt.current.quoteId !== quote.quoteId) attempt.current = { quoteId: quote.quoteId, key: newKey() }
-      return familiesApi.checkout({ familyId, quoteId: quote.quoteId, idempotencyKey: attempt.current.key })
+      return familiesApi.checkout({ familyId, quoteId: quote.quoteId, idempotencyKey: attempt.current.key }, businessId)
     },
     onSuccess: (res) => { setDone(res ?? {}); setError(null); setGenderIssue(null); setPriceChanged(false) },
     onError: (err) => {
@@ -117,6 +117,7 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
             key={n}
             slotNumber={n}
             familyId={familyId}
+            businessId={businessId}
             invited={bySlot.get(n)}
             blockedState={blockedBySlot.get(n)}
             onInvited={update}
@@ -166,9 +167,10 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
 
 interface SlotInfo { invitationId?: string; state?: string; label?: string; expiresAt?: string }
 
-function SlotRow({ slotNumber, familyId, invited, blockedState, onInvited, onRemoved }: {
+function SlotRow({ slotNumber, familyId, businessId, invited, blockedState, onInvited, onRemoved }: {
   slotNumber: number
   familyId: string
+  businessId?: string
   invited?: SlotInfo
   blockedState?: string
   onInvited: () => void
@@ -179,7 +181,7 @@ function SlotRow({ slotNumber, familyId, invited, blockedState, onInvited, onRem
   const [error, setError] = useState<string | null>(null)
 
   const invite = useMutation({
-    mutationFn: () => familiesApi.invite(familyId, { slotNumber, email: email.trim(), relationship }),
+    mutationFn: () => familiesApi.invite(familyId, { slotNumber, email: email.trim(), relationship }, businessId),
     onSuccess: () => {
       setError(null); setEmail('')
       onInvited()
@@ -187,7 +189,7 @@ function SlotRow({ slotNumber, familyId, invited, blockedState, onInvited, onRem
     onError: (err) => setError(resolveApiError(err).message),
   })
   const remove = useMutation({
-    mutationFn: () => familiesApi.removeInvitation(familyId, invited!.invitationId!),
+    mutationFn: () => familiesApi.removeInvitation(familyId, invited!.invitationId!, businessId),
     onSuccess: () => { setError(null); onRemoved() },
     onError: (err) => setError(resolveApiError(err).message),
   })

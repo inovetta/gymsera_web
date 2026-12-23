@@ -11,7 +11,7 @@ import { famText } from '@/lib/families'
 
 /** NEW-434: GET /me/family-invitations. Only invitations for the signed-in account appear. */
 export default function FamilyInvitationsPage() {
-  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['family-invitations'], queryFn: familiesApi.listInvitations, retry: false })
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['family-invitations'], queryFn: () => familiesApi.listInvitations(), retry: false })
   return (
     <div className="p-6 max-w-2xl mx-auto space-y-6">
       <h1 className="text-2xl font-bold">{famText('familyInvitations')}</h1>

@@ -35,7 +35,8 @@ export interface FamilyDraft {
 
 export interface FamilyInvitationSent { invitationId: string; state: string; expiresAt: string }
 
-export interface InboxInvitation { id: string; state: string; expiresAt: string; payerName?: string; planName?: string; branchName?: string }
+/** businessId is NOT in the server's invitation list today (id, state, expiresAt, payerName, planName, branchName). It is optional here so the header is sent as soon as the server adds it; it is never guessed. */
+export interface InboxInvitation { id: string; state: string; expiresAt: string; payerName?: string; planName?: string; branchName?: string; businessId?: string }
 
 export interface ActionFlag { allowed: boolean; reasonCode?: string | null }
 

@@ -15,13 +15,13 @@ import { FAMILY_COPY, famText, FamilyView as FamilyViewRow, FamilyDetail, Family
  * NEW-434: "My family" once the family exists: members, one QR per person (each QR belongs to exactly one person),
  * and cancel the whole family. State and every permission come from the server's `allowedActions`.
  */
-export function FamilyView({ familyId, detail, onChanged }: { familyId: string; detail: FamilyDetail; onChanged: () => void }) {
+export function FamilyView({ familyId, detail, onChanged, businessId }: { familyId: string; detail: FamilyDetail; onChanged: () => void; businessId?: string }) {
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
 
   const cancel = useMutation({
-    mutationFn: () => familiesApi.cancel(familyId, reason.trim()),
+    mutationFn: () => familiesApi.cancel(familyId, reason.trim(), businessId),
     onSuccess: () => { setCancelling(false); setNotice(null); onChanged() },
     onError: (err) => setNotice(resolveApiError(err).message),
   })
@@ -37,7 +37,7 @@ export function FamilyView({ familyId, detail, onChanged }: { familyId: string; 
       <section className="space-y-3">
         <h2 className="font-semibold">{famText('members')}</h2>
         <ul className="space-y-3">
-          {detail.members.map((m) => <MemberRow key={m.familyMemberId} familyId={familyId} member={m} />)}
+          {detail.members.map((m) => <MemberRow key={m.familyMemberId} familyId={familyId} member={m} businessId={businessId} />)}
         </ul>
       </section>
 
@@ -71,11 +71,11 @@ export function qrRefreshMs(expiresIn?: number): number {
 }
 
 /** Show-QR button and the rotating code for ONE person. The code rotates about every 60 s, so we ask again a little earlier. */
-export function FamilyQrPanel({ familyId, memberId, name }: { familyId: string; memberId: string; name?: string }) {
+export function FamilyQrPanel({ familyId, memberId, name, businessId }: { familyId: string; memberId: string; name?: string; businessId?: string }) {
   const [shown, setShown] = useState(false)
   const qr = useQuery({
     queryKey: ['family-qr', familyId, memberId],
-    queryFn: () => familiesApi.getQr(familyId, memberId),
+    queryFn: () => familiesApi.getQr(familyId, memberId, businessId),
     enabled: shown,
     refetchInterval: (query) => qrRefreshMs(query.state.data?.expiresIn),
     retry: false,
@@ -96,7 +96,7 @@ export function FamilyQrPanel({ familyId, memberId, name }: { familyId: string; 
 }
 
 /** What a MEMBER (not the payer) sees: their own family row from the list, and their own QR. */
-export function FamilyMemberView({ familyId, row }: { familyId: string; row: FamilyViewRow }) {
+export function FamilyMemberView({ familyId, row, businessId }: { familyId: string; row: FamilyViewRow; businessId?: string }) {
   // The server decides whether the caller's own QR may be shown and why not; nothing is guessed.
   const qr = row.allowedActions?.qr
   const qrAllowed = qr?.allowed === true
@@ -113,13 +113,13 @@ export function FamilyMemberView({ familyId, row }: { familyId: string; row: Fam
       </div>
       <p className="text-sm text-muted-foreground">{famText('memberViewHint')}</p>
       {qrAllowed && row.myFamilyMemberId
-        ? <FamilyQrPanel familyId={familyId} memberId={row.myFamilyMemberId} />
+        ? <FamilyQrPanel familyId={familyId} memberId={row.myFamilyMemberId} businessId={businessId || row.businessId} />
         : <p className="text-xs text-muted-foreground" data-testid="member-qr-unavailable">{reasonText}</p>}
     </div>
   )
 }
 
-function MemberRow({ familyId, member }: { familyId: string; member: FamilyMemberRow }) {
+function MemberRow({ familyId, member, businessId }: { familyId: string; member: FamilyMemberRow; businessId?: string }) {
   const canQr = member.allowedActions?.qr?.allowed === true
 
   return (
@@ -131,7 +131,7 @@ function MemberRow({ familyId, member }: { familyId: string; member: FamilyMembe
         </div>
         <Badge variant="secondary" className="text-xs">{member.status || member.state}</Badge>
       </div>
-      {canQr && <FamilyQrPanel familyId={familyId} memberId={member.familyMemberId} name={member.displayName} />}
+      {canQr && <FamilyQrPanel familyId={familyId} memberId={member.familyMemberId} name={member.displayName} businessId={businessId} />}
     </li>
   )
 }

@@ -23,15 +23,16 @@ function FamilyPage() {
   const { id } = useParams<{ id: string }>()
   const sp = useSearchParams()
 
-  const detail = useQuery({ queryKey: ['my-family', id], queryFn: () => familiesApi.getFamily(id), retry: false })
+  const linkBusinessId = sp.get('businessId') || ''
+  const detail = useQuery({ queryKey: ['my-family', id], queryFn: () => familiesApi.getFamily(id, linkBusinessId || undefined), retry: false })
   const isDraft = detail.data?.family?.state === 'PENDING'
   const needDraftRow = isDraft && !(sp.get('optionId') && sp.get('businessId'))
   // A payer-only detail answers a member with 403/404: then the member's own row from the list is shown instead.
   const status = (detail.error as { response?: { status?: number } } | null)?.response?.status
   const notPayer = detail.isError && (status === 403 || status === 404)
-  const drafts = useQuery({ queryKey: ['my-families', 'all'], queryFn: () => familiesApi.listFamilies({ limit: 100 }), enabled: needDraftRow || notPayer, retry: false })
+  const drafts = useQuery({ queryKey: ['my-families', 'all'], queryFn: () => familiesApi.listFamilies({ limit: 100 }, linkBusinessId || undefined), enabled: needDraftRow || notPayer, retry: false })
   const row = (drafts.data?.families ?? []).find((f) => f.id === id)
-  const businessId = sp.get('businessId') || row?.businessId || ''
+  const businessId = linkBusinessId || row?.businessId || detail.data?.family?.businessId || ''
   const planId = sp.get('planId') || row?.membershipPlanId || ''
   const optionId = sp.get('optionId') || row?.pricingOptionId || detail.data?.family?.pricingOptionId || ''
 
@@ -52,9 +53,9 @@ function FamilyPage() {
       : option?.familyPlan ? <FamilyBuilder familyId={id} pricingOptionId={option.id} capacity={option.familyPlan.maxMembers ?? option.familyPlan.capacity} currency={option.currency || plan?.currency} businessId={businessId} serverMembers={detail.data?.members} onRosterChanged={() => detail.refetch()} />
       : <EmptyState icon={Users} title={famText('myFamily')} description={famText('notAvailable')} />
   } else if (notPayer && row?.role === 'MEMBER') {
-    body = <FamilyMemberView familyId={id} row={row} />
+    body = <FamilyMemberView familyId={id} row={row} businessId={businessId} />
   } else if (detail.isError) body = <ErrorState error={detail.error} what="this family" onRetry={() => detail.refetch()} />
-  else if (detail.data) body = <FamilyView familyId={id} detail={detail.data} onChanged={() => detail.refetch()} />
+  else if (detail.data) body = <FamilyView familyId={id} detail={detail.data} businessId={businessId} onChanged={() => detail.refetch()} />
 
   return (
     <div className="p-6 max-w-2xl mx-auto space-y-6">

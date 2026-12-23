@@ -24,8 +24,8 @@ export function FamilyInvitationCard({ invitation }: { invitation: InboxInvitati
     },
     onError: (err: unknown) => setError(resolveApiError(err).message),
   })
-  const accept = useMutation({ mutationFn: () => familiesApi.accept(invitation.id), ...settle('accepted') })
-  const decline = useMutation({ mutationFn: () => familiesApi.decline(invitation.id), ...settle('declined') })
+  const accept = useMutation({ mutationFn: () => familiesApi.accept(invitation.id, invitation.businessId), ...settle('accepted') })
+  const decline = useMutation({ mutationFn: () => familiesApi.decline(invitation.id, invitation.businessId), ...settle('declined') })
 
   return (
     <Card data-testid={`family-invitation-${invitation.id}`}>
