@@ -51,7 +51,7 @@ describe('lists no longer depend on one gym', () => {
     wrap(<FamiliesPage />)
     await waitFor(() => expect(list).toHaveBeenCalled())
     expect(list.mock.calls[0][1]).toBeUndefined()
-    const inbox = vi.spyOn(familiesApi, 'listInvitations').mockResolvedValue([])
+    const inbox = vi.spyOn(familiesApi, 'listInvitationsPage').mockResolvedValue({ invitations: [] } as any)
     wrap(<FamilyInvitationsPage />)
     await waitFor(() => expect(inbox).toHaveBeenCalled())
     expect(inbox.mock.calls[0]).toEqual([])
@@ -76,7 +76,7 @@ describe('lists no longer depend on one gym', () => {
 describe('invitee: notification or email link, accept, decline', () => {
   it.each([['with the businessId and branchId query', '?businessId=biz-1&branchId=br-1'], ['without any query', '']])('opens the invitation %s', async (_n, q) => {
     search = q.replace(/^\?/, '')
-    const list = vi.spyOn(familiesApi, 'listInvitations').mockResolvedValue([inv()] as any)
+    const list = vi.spyOn(familiesApi, 'listInvitationsPage').mockResolvedValue({ invitations: [inv()] } as any)
     wrap(<FamilyInvitationPage />)
     expect(await screen.findByTestId('family-invitation-inv-1')).toBeTruthy()
     expect(list.mock.calls[0]).toEqual([])

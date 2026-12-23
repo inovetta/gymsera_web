@@ -473,6 +473,31 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
     ar: 'تحتاج خطة العائلة هذه إلى مزيد من الأعضاء قبل أن تبدأ.',
     action: 'none',
   },
+  // Server 338c6111: list budget and routing errors of the traveller family routes. Machine-drafted ur/ar: native review needed.
+  family_tenant_limit_exceeded: {
+    en: 'You belong to too many gyms to list at once. Please contact support.',
+    ur: 'آپ بہت سے جمز کے رکن ہیں، سب ایک ساتھ نہیں دکھائے جا سکتے۔ براہِ کرم سپورٹ سے رابطہ کریں۔',
+    ar: 'أنت منتسب إلى عدد كبير من النوادي لا يمكن عرضها دفعة واحدة. يرجى التواصل مع الدعم.',
+    action: 'none',
+  },
+  family_list_window_exceeded: {
+    en: 'This page of your families is too far down the list. Go back to the first pages.',
+    ur: 'آپ کی فیملیز کی فہرست کا یہ صفحہ بہت آگے ہے۔ پہلے صفحات پر واپس جائیں۔',
+    ar: 'هذه الصفحة من عائلاتك بعيدة جداً في القائمة. ارجع إلى الصفحات الأولى.',
+    action: 'none',
+  },
+  family_invitation_list_window_exceeded: {
+    en: 'This page of your invitations is too far down the list. Go back to the first pages.',
+    ur: 'آپ کی دعوتوں کی فہرست کا یہ صفحہ بہت آگے ہے۔ پہلے صفحات پر واپس جائیں۔',
+    ar: 'هذه الصفحة من دعواتك بعيدة جداً في القائمة. ارجع إلى الصفحات الأولى.',
+    action: 'none',
+  },
+  family_tenant_lookup_unavailable: {
+    en: 'Your families cannot be loaded right now. Please try again in a moment.',
+    ur: 'آپ کی فیملیز ابھی لوڈ نہیں ہو سکتیں۔ براہِ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔',
+    ar: 'تعذّر تحميل عائلاتك الآن. يرجى المحاولة بعد قليل.',
+    action: 'retry',
+  },
   family_not_found: {
     en: 'This family could not be found.',
     ur: 'یہ فیملی نہیں ملی۔',

@@ -40,6 +40,9 @@ export interface FamilyInvitationSent { invitationId: string; familyId?: string;
 /** GET /me/family-invitations rows (server d0f05c46): id, familyId, state, expiresAt, createdAt, payerName, planName, branchName, organizationId, businessId, branchId. */
 export interface InboxInvitation { id: string; familyId?: string; state: string; expiresAt: string; createdAt?: string; payerName?: string; planName?: string; branchName?: string; organizationId?: string; businessId?: string; branchId?: string }
 
+/** Set on both list responses (server 338c6111): partial is true when some gyms or rows could not be loaded. */
+export interface ListMeta { partial?: boolean; skippedInactiveTenantCount?: number; skippedUnprovisionedTenantCount?: number }
+
 export interface ActionFlag { allowed: boolean; reasonCode?: string | null }
 
 export interface FamilyMemberRow {
@@ -176,6 +179,9 @@ export const FAMILY_COPY = {
   payerIs: { en: 'Payer', ur: 'ادائیگی کنندہ', ar: 'الدافع' },
   prevPage: { en: 'Previous', ur: 'پچھلا', ar: 'السابق' },
   nextPage: { en: 'Next', ur: 'اگلا', ar: 'التالي' },
+  // Server 338c6111. Machine-drafted ur/ar: native review needed.
+  familyLeft: { en: 'You are no longer part of this family plan.', ur: 'اب آپ اس فیملی پلان کا حصہ نہیں ہیں۔', ar: 'لم تعد جزءاً من خطة العائلة هذه.' },
+  listPartial: { en: 'Some gyms could not be loaded, so this list may be incomplete. Try again in a moment.', ur: 'کچھ جمز لوڈ نہیں ہو سکے، اس لیے یہ فہرست نامکمل ہو سکتی ہے۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔', ar: 'تعذّر تحميل بعض النوادي، لذا قد تكون هذه القائمة غير مكتملة. حاول مجدداً بعد قليل.' },
   memberViewHint: { en: 'You are a member of this family plan.', ur: 'آپ اس فیملی پلان کے رکن ہیں۔', ar: 'أنت عضو في خطة العائلة هذه.' },
   memberQrUnavailable: { en: 'Your QR code is not available here yet.', ur: 'آپ کا کیو آر کوڈ ابھی یہاں دستیاب نہیں ہے۔', ar: 'رمز QR الخاص بك غير متاح هنا بعد.' },
   qrReason_member_not_active: { en: 'Your QR code works once your own membership is active.', ur: 'آپ کا کیو آر کوڈ آپ کی اپنی رکنیت فعال ہونے پر کام کرتا ہے۔', ar: 'يعمل رمز QR الخاص بك عندما تصبح عضويتك نشطة.' },

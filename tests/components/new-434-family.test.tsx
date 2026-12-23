@@ -305,11 +305,11 @@ describe('invitee', () => {
   })
 
   it('the deep link page finds its invitation, and says "no longer available" for any other id', async () => {
-    vi.spyOn(familiesApi, 'listInvitations').mockResolvedValue([inv])
+    vi.spyOn(familiesApi, 'listInvitationsPage').mockResolvedValue({ invitations: [inv] } as any)
     const { unmount } = wrap(<FamilyInvitationPage />)
     await screen.findByTestId('family-invitation-inv-1')
     unmount()
-    vi.spyOn(familiesApi, 'listInvitations').mockResolvedValue([{ ...inv, id: 'other' }])
+    vi.spyOn(familiesApi, 'listInvitationsPage').mockResolvedValue({ invitations: [{ ...inv, id: 'other' }] } as any)
     wrap(<FamilyInvitationPage />)
     expect(await screen.findByText(FAMILY_COPY.invitationGone.en)).toBeTruthy()
   })

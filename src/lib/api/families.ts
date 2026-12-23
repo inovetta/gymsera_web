@@ -1,6 +1,6 @@
 import apiClient from './client'
 import {
-  FamilyDetail, FamilyDraft, FamilyInvitationSent, FamilyMemberRow, FamilyQuote, FamilyView, InboxInvitation, readFamilyQuote,
+  FamilyDetail, FamilyDraft, FamilyInvitationSent, FamilyMemberRow, FamilyQuote, FamilyView, InboxInvitation, ListMeta, readFamilyQuote,
 } from '@/lib/families'
 
 export interface CheckoutResult {
@@ -26,6 +26,12 @@ export function gymHeader(organizationId?: string | null) {
   return organizationId ? { headers: { 'X-Organization-Id': organizationId } } : undefined
 }
 
+const readListMeta = (d: any): ListMeta => ({
+  partial: d?.partial === true,
+  skippedInactiveTenantCount: Number(d?.skippedInactiveTenantCount) || 0,
+  skippedUnprovisionedTenantCount: Number(d?.skippedUnprovisionedTenantCount) || 0,
+})
+
 export const familiesApi = {
   // ── Contracted routes the server branch registers (family-invitations.routes.js, family-checkout.routes.js) ──
 
@@ -45,9 +51,12 @@ export const familiesApi = {
     return data?.data
   },
 
-  listInvitations: async (organizationId?: string): Promise<InboxInvitation[]> => {
+  listInvitations: async (organizationId?: string): Promise<InboxInvitation[]> => (await familiesApi.listInvitationsPage(organizationId)).invitations,
+
+  /** The inbox with the server's list notes (partial, skipped gym counts). */
+  listInvitationsPage: async (organizationId?: string): Promise<{ invitations: InboxInvitation[] } & ListMeta> => {
     const { data } = await apiClient.get('/me/family-invitations', gymHeader(organizationId))
-    return data?.data?.invitations ?? []
+    return { invitations: data?.data?.invitations ?? [], ...readListMeta(data?.data) }
   },
 
   accept: async (invitationId: string, organizationId?: string): Promise<{ familyId: string; familyMemberId?: string; state: string }> => {
@@ -74,10 +83,10 @@ export const familiesApi = {
   // ── Live (c51fa82): payer reads and the member QR ──
 
   /** Every family where the caller is the payer or an accepted member, any state, newest first. */
-  listFamilies: async (params?: { page?: number; limit?: number }, organizationId?: string): Promise<{ families: FamilyView[]; pagination?: { total: number; page: number; limit: number; totalPages: number } }> => {
+  listFamilies: async (params?: { page?: number; limit?: number }, organizationId?: string): Promise<{ families: FamilyView[]; pagination?: { total: number; page: number; limit: number; totalPages: number } } & ListMeta> => {
     const { data } = await apiClient.get('/me/families', { ...(params ? { params } : {}), ...gymHeader(organizationId) })
     const rows = (data?.data?.families ?? []) as FamilyView[]
-    return { families: rows.map((f) => ({ ...f, id: f.id ?? f.familyId })), pagination: data?.pagination ?? data?.data?.pagination }
+    return { families: rows.map((f) => ({ ...f, id: f.id ?? f.familyId })), pagination: data?.pagination ?? data?.data?.pagination, ...readListMeta(data?.data) }
   },
 
   getFamily: async (familyId: string, organizationId?: string): Promise<FamilyDetail> => {

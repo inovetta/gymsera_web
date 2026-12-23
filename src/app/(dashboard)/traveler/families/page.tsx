@@ -37,9 +37,10 @@ export default function FamiliesPage() {
       </div>
       {isLoading ? <Skeleton className="h-24 rounded-xl" />
         : error ? <ErrorState error={error} what="your families" onRetry={() => refetch()} />
-        : families.length === 0 ? <EmptyState icon={Users} title={famText('myFamily')} description="Start a family plan from a gym's plans." actionLabel="Browse gyms" actionHref="/gyms" />
+        : families.length === 0 && !data?.partial ? <EmptyState icon={Users} title={famText('myFamily')} description="Start a family plan from a gym's plans." actionLabel="Browse gyms" actionHref="/gyms" />
         : (
           <div className="space-y-3">
+            {data?.partial && <p role="status" className="text-xs text-muted-foreground rounded-lg border bg-muted/40 p-3" data-testid="list-partial">{famText('listPartial')}</p>}
             {families.map((f) => (
               <Card key={String(f.id)} data-testid={`family-${f.id}`}>
                 <CardContent className="p-4 flex items-start justify-between gap-3">

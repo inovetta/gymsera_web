@@ -37,7 +37,7 @@ export function FamilyView({ familyId, detail, onChanged, organizationId }: { fa
       <section className="space-y-3">
         <h2 className="font-semibold">{famText('members')}</h2>
         <ul className="space-y-3">
-          {detail.members.map((m) => <MemberRow key={m.familyMemberId} familyId={familyId} member={m} organizationId={organizationId} />)}
+          {(detail.members ?? []).map((m) => <MemberRow key={m.familyMemberId} familyId={familyId} member={m} organizationId={organizationId} />)}
         </ul>
       </section>
 

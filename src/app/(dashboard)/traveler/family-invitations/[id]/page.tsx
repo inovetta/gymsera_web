@@ -13,8 +13,8 @@ import { famText } from '@/lib/families'
 /** NEW-434: /traveler/family-invitations/:id (the notification deep link). The id must be one of the caller's own invitations. */
 export default function FamilyInvitationPage() {
   const { id } = useParams<{ id: string }>()
-  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['family-invitations'], queryFn: () => familiesApi.listInvitations(), retry: false })
-  const invitation = (data ?? []).find((i) => i.id === id)
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['family-invitations'], queryFn: () => familiesApi.listInvitationsPage(), retry: false })
+  const invitation = (data?.invitations ?? []).find((i) => i.id === id)
   return (
     <div className="p-6 max-w-2xl mx-auto space-y-6">
       <h1 className="text-2xl font-bold">{famText('inviteTitle')}</h1>

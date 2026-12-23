@@ -11,7 +11,8 @@ import { FamilyBuilder } from '@/components/features/family-builder'
 import { FamilyMemberView, FamilyView } from '@/components/features/family-view'
 import { discoveryApi } from '@/lib/api/discovery'
 import { familiesApi } from '@/lib/api/families'
-import { famText } from '@/lib/families'
+import { famText, FamilyView as FamilyViewRow } from '@/lib/families'
+import { resolveApiError } from '@/lib/api/error-copy'
 import { MembershipPlan } from '@/types'
 
 /**
@@ -25,12 +26,16 @@ function FamilyPage() {
 
   const linkBusinessId = sp.get('businessId') || ''
   const detail = useQuery({ queryKey: ['my-family', id], queryFn: () => familiesApi.getFamily(id), retry: false })
-  const isDraft = detail.data?.family?.state === 'PENDING'
+  // A member (role MEMBER) never gets the payer's builder, even while the family is still a draft.
+  const isMember = detail.data?.family?.role === 'MEMBER'
+  const isDraft = detail.data?.family?.state === 'PENDING' && !isMember
   const needDraftRow = isDraft && !(sp.get('optionId') && sp.get('businessId'))
   // A payer-only detail answers a member with 403/404: then the member's own row from the list is shown instead.
   const status = (detail.error as { response?: { status?: number } } | null)?.response?.status
+  // 404 family_not_found is also what a person who was declined, removed, replaced or has expired now gets.
+  const left = detail.isError && status === 404 && resolveApiError(detail.error).code === 'family_not_found'
   const notPayer = detail.isError && (status === 403 || status === 404)
-  const drafts = useQuery({ queryKey: ['my-families', 'all'], queryFn: () => familiesApi.listFamilies({ limit: 100 }), enabled: needDraftRow || notPayer, retry: false })
+  const drafts = useQuery({ queryKey: ['my-families', 'all'], queryFn: () => familiesApi.listFamilies({ limit: 100 }), enabled: needDraftRow || notPayer || isMember, retry: false })
   const row = (drafts.data?.families ?? []).find((f) => f.id === id)
   // The page address (?businessId=) is only a hint for loading the plan; the server finds the gym itself.
   const businessId = linkBusinessId || row?.businessId || detail.data?.family?.businessId || ''
@@ -49,14 +54,21 @@ function FamilyPage() {
   const plan = plans.find((p) => p.id === planId) ?? plans.find((p) => p.pricingOptions?.some((o) => o.id === optionId))
 
   let body: React.ReactNode
-  if (detail.isLoading || ((needDraftRow || notPayer) && drafts.isLoading)) body = <Skeleton className="h-40 rounded-xl" />
+  if (detail.isLoading || ((needDraftRow || notPayer || isMember) && drafts.isLoading)) body = <Skeleton className="h-40 rounded-xl" />
   else if (draftMode) {
     body = business.isLoading ? <Skeleton className="h-40 rounded-xl" />
       : option?.familyPlan ? <FamilyBuilder familyId={id} pricingOptionId={option.id} capacity={option.familyPlan.maxMembers ?? option.familyPlan.capacity} currency={option.currency || plan?.currency} businessId={businessId} organizationId={organizationId} serverMembers={detail.data?.members} onRosterChanged={() => detail.refetch()} />
       : <EmptyState icon={Users} title={famText('myFamily')} description={famText('notAvailable')} />
+  } else if (isMember && detail.data) {
+    // Server 338c6111: a member's detail holds only their own roster row, the payer's short name, plan, state and no payer ids.
+    // The QR flag and the caller's own roster id come from the member's row in GET /me/families, so the member view is built from both.
+    const f = detail.data.family
+    body = <FamilyMemberView familyId={id} organizationId={organizationId}
+      row={{ ...f, ...(row ?? {}), id, myFamilyMemberId: row?.myFamilyMemberId ?? detail.data.members?.[0]?.familyMemberId ?? null, allowedActions: row?.allowedActions ?? {} } as FamilyViewRow} />
   } else if (notPayer && row?.role === 'MEMBER') {
     body = <FamilyMemberView familyId={id} row={row} organizationId={organizationId} />
-  } else if (detail.isError) body = <ErrorState error={detail.error} what="this family" onRetry={() => detail.refetch()} />
+  } else if (detail.isError && left) body = <EmptyState icon={Users} title={famText('myFamily')} description={famText('familyLeft')} actionLabel="My families" actionHref="/traveler/families" />
+  else if (detail.isError) body = <ErrorState error={detail.error} what="this family" onRetry={() => detail.refetch()} />
   else if (detail.data) body = <FamilyView familyId={id} detail={detail.data} organizationId={organizationId} onChanged={() => detail.refetch()} />
 
   return (
