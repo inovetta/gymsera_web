@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/features/empty-state'
 import { ErrorState } from '@/components/features/error-state'
 import { familiesApi } from '@/lib/api/families'
-import { famText } from '@/lib/families'
+import { famText, familyHref } from '@/lib/families'
 
 const PAGE_SIZE = 10
 
@@ -44,7 +44,7 @@ export default function FamiliesPage() {
               <Card key={String(f.id)} data-testid={`family-${f.id}`}>
                 <CardContent className="p-4 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <Link href={f.businessId ? `/traveler/families/${f.id}?businessId=${encodeURIComponent(f.businessId)}` : `/traveler/families/${f.id}`} className="font-medium text-sm hover:underline">
+                    <Link href={familyHref(f)} className="font-medium text-sm hover:underline">
                       {f.planName || famText('planTitle')}{f.branchName ? ` · ${f.branchName}` : ''}
                     </Link>
                     <p className="text-xs text-muted-foreground mt-0.5">

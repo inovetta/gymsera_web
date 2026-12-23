@@ -30,13 +30,15 @@ export type SlotState = 'INVITED' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'DESK_
 export interface FamilyDraft {
   familyId: string
   state: string
+  businessId?: string
+  branchId?: string
   primaryMember?: { familyMemberId: string; slotNumber: number; state: string }
 }
 
-export interface FamilyInvitationSent { invitationId: string; state: string; expiresAt: string }
+export interface FamilyInvitationSent { invitationId: string; familyId?: string; state: string; expiresAt: string; businessId?: string | null; branchId?: string }
 
-/** businessId is NOT in the server's invitation list today (id, state, expiresAt, payerName, planName, branchName). It is optional here so the header is sent as soon as the server adds it; it is never guessed. */
-export interface InboxInvitation { id: string; state: string; expiresAt: string; payerName?: string; planName?: string; branchName?: string; businessId?: string }
+/** GET /me/family-invitations rows (server d0f05c46): id, familyId, state, expiresAt, createdAt, payerName, planName, branchName, organizationId, businessId, branchId. */
+export interface InboxInvitation { id: string; familyId?: string; state: string; expiresAt: string; createdAt?: string; payerName?: string; planName?: string; branchName?: string; organizationId?: string; businessId?: string; branchId?: string }
 
 export interface ActionFlag { allowed: boolean; reasonCode?: string | null }
 
@@ -70,6 +72,8 @@ export interface FamilyView {
   myFamilyMemberId?: string | null
   branchId?: string
   businessId?: string
+  /** The tenant (gym database) id. The only value that may go in X-Organization-Id. */
+  organizationId?: string
   familyPlanId?: string
   membershipPlanId?: string
   pricingOptionId?: string
@@ -206,4 +210,17 @@ export function slotStateText(state: string, locale: Locale = 'en'): string {
   if (state === 'DECLINED') return famText('slotDeclined', locale)
   if (state === 'EXPIRED') return famText('slotExpired', locale)
   return famText('slotOther', locale)
+}
+
+/**
+ * Page address of one family. The server's rows and deep links carry `businessId` and `branchId`; they are added when present
+ * and left out when not (the page and the server work without them). organizationId is never put in an address.
+ */
+export function familyHref(ref: { id?: string; familyId?: string; businessId?: string | null; branchId?: string | null }): string {
+  const id = ref.id ?? ref.familyId ?? ''
+  const q = new URLSearchParams()
+  if (ref.businessId) q.set('businessId', ref.businessId)
+  if (ref.branchId) q.set('branchId', ref.branchId)
+  const qs = q.toString()
+  return `/traveler/families/${id}${qs ? `?${qs}` : ''}`
 }

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { familiesApi } from '@/lib/api/families'
 import { resolveApiError } from '@/lib/api/error-copy'
-import { famText, InboxInvitation } from '@/lib/families'
+import { famText, familyHref, InboxInvitation } from '@/lib/families'
 import { formatDate } from '@/lib/utils'
 import { useState } from 'react'
 
@@ -24,8 +24,8 @@ export function FamilyInvitationCard({ invitation }: { invitation: InboxInvitati
     },
     onError: (err: unknown) => setError(resolveApiError(err).message),
   })
-  const accept = useMutation({ mutationFn: () => familiesApi.accept(invitation.id, invitation.businessId), ...settle('accepted') })
-  const decline = useMutation({ mutationFn: () => familiesApi.decline(invitation.id, invitation.businessId), ...settle('declined') })
+  const accept = useMutation({ mutationFn: () => familiesApi.accept(invitation.id, invitation.organizationId), ...settle('accepted') })
+  const decline = useMutation({ mutationFn: () => familiesApi.decline(invitation.id, invitation.organizationId), ...settle('declined') })
 
   return (
     <Card data-testid={`family-invitation-${invitation.id}`}>
@@ -33,7 +33,7 @@ export function FamilyInvitationCard({ invitation }: { invitation: InboxInvitati
         {outcome ? (
           <div className="text-sm space-y-2" data-testid="family-invitation-outcome">
             <p>{outcome.kind === 'accepted' ? famText('acceptedBody') : famText('declinedBody')}</p>
-            {outcome.kind === 'accepted' && <Link className="text-primary hover:underline" href={`/traveler/families/${outcome.familyId}`}>{famText('myFamily')}</Link>}
+            {outcome.kind === 'accepted' && <Link className="text-primary hover:underline" href={familyHref({ id: outcome.familyId, businessId: invitation.businessId, branchId: invitation.branchId })}>{famText('myFamily')}</Link>}
           </div>
         ) : (
           <>
