@@ -63,8 +63,9 @@ function FamilyPage() {
     // Server 338c6111: a member's detail holds only their own roster row, the payer's short name, plan, state and no payer ids.
     // The QR flag and the caller's own roster id come from the member's row in GET /me/families, so the member view is built from both.
     const f = detail.data.family
+    const own = detail.data.members?.[0]
     body = <FamilyMemberView familyId={id} organizationId={organizationId}
-      row={{ ...f, ...(row ?? {}), id, myFamilyMemberId: row?.myFamilyMemberId ?? detail.data.members?.[0]?.familyMemberId ?? null, allowedActions: row?.allowedActions ?? {} } as FamilyViewRow} />
+      row={{ ...f, ...(row ?? {}), id, branchName: own?.branchName || row?.branchName || f.branchName, myFamilyMemberId: row?.myFamilyMemberId ?? own?.familyMemberId ?? null, allowedActions: { ...(own?.allowedActions ?? {}), ...(row?.allowedActions ?? {}) } } as FamilyViewRow} />
   } else if (notPayer && row?.role === 'MEMBER') {
     body = <FamilyMemberView familyId={id} row={row} organizationId={organizationId} />
   } else if (detail.isError && left) body = <EmptyState icon={Users} title={famText('myFamily')} description={famText('familyLeft')} actionLabel="My families" actionHref="/traveler/families" />

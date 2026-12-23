@@ -486,6 +486,12 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
     ar: 'هذه الصفحة من عائلاتك بعيدة جداً في القائمة. ارجع إلى الصفحات الأولى.',
     action: 'none',
   },
+  family_list_membership_window_exceeded: {
+    en: 'You are in too many families to list at once. Please contact support.',
+    ur: 'آپ بہت زیادہ فیملیز میں شامل ہیں، سب ایک ساتھ نہیں دکھائی جا سکتیں۔ براہِ کرم سپورٹ سے رابطہ کریں۔',
+    ar: 'أنت ضمن عدد كبير من العائلات لا يمكن عرضها دفعة واحدة. يرجى التواصل مع الدعم.',
+    action: 'none',
+  },
   family_invitation_list_window_exceeded: {
     en: 'This page of your invitations is too far down the list. Go back to the first pages.',
     ur: 'آپ کی دعوتوں کی فہرست کا یہ صفحہ بہت آگے ہے۔ پہلے صفحات پر واپس جائیں۔',

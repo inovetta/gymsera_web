@@ -27,6 +27,7 @@ export function gymHeader(organizationId?: string | null) {
 }
 
 const readListMeta = (d: any): ListMeta => ({
+  hasMore: typeof d?.hasMore === 'boolean' ? d.hasMore : undefined,
   partial: d?.partial === true,
   skippedInactiveTenantCount: Number(d?.skippedInactiveTenantCount) || 0,
   skippedUnprovisionedTenantCount: Number(d?.skippedUnprovisionedTenantCount) || 0,
@@ -54,9 +55,9 @@ export const familiesApi = {
   listInvitations: async (organizationId?: string): Promise<InboxInvitation[]> => (await familiesApi.listInvitationsPage(organizationId)).invitations,
 
   /** The inbox with the server's list notes (partial, skipped gym counts). */
-  listInvitationsPage: async (organizationId?: string): Promise<{ invitations: InboxInvitation[] } & ListMeta> => {
-    const { data } = await apiClient.get('/me/family-invitations', gymHeader(organizationId))
-    return { invitations: data?.data?.invitations ?? [], ...readListMeta(data?.data) }
+  listInvitationsPage: async (organizationId?: string, params?: { page?: number; limit?: number }): Promise<{ invitations: InboxInvitation[]; pagination?: { total: number; page: number; limit: number; totalPages: number } } & ListMeta> => {
+    const { data } = await apiClient.get('/me/family-invitations', { ...(params ? { params } : {}), ...gymHeader(organizationId) })
+    return { invitations: data?.data?.invitations ?? [], pagination: data?.pagination ?? data?.data?.pagination, ...readListMeta(data?.data) }
   },
 
   accept: async (invitationId: string, organizationId?: string): Promise<{ familyId: string; familyMemberId?: string; state: string }> => {

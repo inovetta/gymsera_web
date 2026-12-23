@@ -41,7 +41,7 @@ export interface FamilyInvitationSent { invitationId: string; familyId?: string;
 export interface InboxInvitation { id: string; familyId?: string; state: string; expiresAt: string; createdAt?: string; payerName?: string; planName?: string; branchName?: string; organizationId?: string; businessId?: string; branchId?: string }
 
 /** Set on both list responses (server 338c6111): partial is true when some gyms or rows could not be loaded. */
-export interface ListMeta { partial?: boolean; skippedInactiveTenantCount?: number; skippedUnprovisionedTenantCount?: number }
+export interface ListMeta { /** Another page exists after this one (server 2c3bef9f). Paging uses this, never `partial`. */ hasMore?: boolean; /** True only when a gym was skipped. */ partial?: boolean; skippedInactiveTenantCount?: number; skippedUnprovisionedTenantCount?: number }
 
 export interface ActionFlag { allowed: boolean; reasonCode?: string | null }
 
@@ -57,6 +57,8 @@ export interface FamilyMemberRow {
   state: SlotState
   status?: string
   branchId?: string
+  /** A non-payer's own row carries the gym branch name (server 2c3bef9f). */
+  branchName?: string
   slotNumber?: number
   allowedActions?: Partial<Record<'qr' | 'remove' | 'invite', ActionFlag>>
 }

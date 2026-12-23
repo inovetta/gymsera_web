@@ -29,6 +29,8 @@ export default function FamiliesPage() {
   })
   const families = data?.families ?? []
   const totalPages = data?.pagination?.totalPages ?? 1
+  // The server's hasMore decides whether Next works (the 200-row window can end before totalPages). `partial` is only the gym note.
+  const hasNext = typeof data?.hasMore === 'boolean' ? data.hasMore : page < totalPages
   return (
     <div className="p-6 max-w-2xl mx-auto space-y-6">
       <div className="flex items-center justify-between gap-3">
@@ -58,11 +60,11 @@ export default function FamiliesPage() {
                 </CardContent>
               </Card>
             ))}
-            {totalPages > 1 && (
+            {(totalPages > 1 || hasNext || page > 1) && (
               <div className="flex items-center justify-between pt-2" data-testid="families-paging">
                 <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>{famText('prevPage')}</Button>
-                <span className="text-xs text-muted-foreground">{page} / {totalPages}</span>
-                <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>{famText('nextPage')}</Button>
+                <span className="text-xs text-muted-foreground">{page}{totalPages > 1 && typeof data?.hasMore !== 'boolean' ? ` / ${totalPages}` : ''}</span>
+                <Button size="sm" variant="outline" disabled={!hasNext} onClick={() => setPage((p) => p + 1)}>{famText('nextPage')}</Button>
               </div>
             )}
           </div>

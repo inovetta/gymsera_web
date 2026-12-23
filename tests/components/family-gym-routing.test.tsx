@@ -54,7 +54,7 @@ describe('lists no longer depend on one gym', () => {
     const inbox = vi.spyOn(familiesApi, 'listInvitationsPage').mockResolvedValue({ invitations: [] } as any)
     wrap(<FamilyInvitationsPage />)
     await waitFor(() => expect(inbox).toHaveBeenCalled())
-    expect(inbox.mock.calls[0]).toEqual([])
+    expect(inbox.mock.calls[0][0]).toBeUndefined()
   })
 
   it('rows from several gyms link with their own businessId and branchId', async () => {
@@ -79,7 +79,7 @@ describe('invitee: notification or email link, accept, decline', () => {
     const list = vi.spyOn(familiesApi, 'listInvitationsPage').mockResolvedValue({ invitations: [inv()] } as any)
     wrap(<FamilyInvitationPage />)
     expect(await screen.findByTestId('family-invitation-inv-1')).toBeTruthy()
-    expect(list.mock.calls[0]).toEqual([])
+    expect(list.mock.calls[0][0]).toBeUndefined()
   })
 
   it('accept sends organizationId from the row, then links to the family with businessId and branchId', async () => {
