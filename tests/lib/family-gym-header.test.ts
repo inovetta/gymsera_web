@@ -35,6 +35,8 @@ describe('X-Organization-Id (the tenant id) on every family call, never required
     ['cancel', () => familiesApi.cancel('f1', 'a long enough reason', ORG), api.post],
     ['listInvitations', () => familiesApi.listInvitations(ORG), api.get],
     ['listFamilies', () => familiesApi.listFamilies({ limit: 5 }, ORG), api.get],
+    ['findFamilyRow', () => familiesApi.findFamilyRow('f1', ORG), api.get],
+    ['findInvitation', () => familiesApi.findInvitation('i1', ORG), api.get],
   ])('%s sends the header', async (_n, call, spy) => {
     await call()
     expect(lastConfig(spy as ReturnType<typeof vi.fn>)).toMatchObject(H)
@@ -47,8 +49,8 @@ describe('X-Organization-Id (the tenant id) on every family call, never required
     expect(api.post.mock.calls[1][2]).toBeUndefined()
   })
 
-  it('keeps list paging params next to the header', async () => {
-    await familiesApi.listFamilies({ page: 2, limit: 10 }, ORG)
-    expect(lastConfig(api.get)).toEqual({ params: { page: 2, limit: 10 }, ...H })
+  it('keeps the cursor and limit next to the header and never sends page or offset', async () => {
+    await familiesApi.listFamilies({ cursor: 'c1', limit: 10 }, ORG)
+    expect(lastConfig(api.get)).toEqual({ params: { limit: 10, cursor: 'c1' }, ...H })
   })
 })

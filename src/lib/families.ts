@@ -41,7 +41,7 @@ export interface FamilyInvitationSent { invitationId: string; familyId?: string;
 export interface InboxInvitation { id: string; familyId?: string; state: string; expiresAt: string; createdAt?: string; payerName?: string; planName?: string; branchName?: string; organizationId?: string; businessId?: string; branchId?: string }
 
 /** Set on both list responses (server 338c6111): partial is true when some gyms or rows could not be loaded. */
-export interface ListMeta { /** Another page exists after this one (server 2c3bef9f). Paging uses this, never `partial`. */ hasMore?: boolean; /** True only when a gym was skipped. */ partial?: boolean; skippedInactiveTenantCount?: number; skippedUnprovisionedTenantCount?: number }
+export interface ListMeta { /** Another page exists after this one. Paging uses this and nextCursor, never `partial`. */ hasMore?: boolean; /** Opaque keyset cursor for the next page (server 05dd75c3); absent on an older server. */ nextCursor?: string | null; /** True: `total` is only a lower bound. */ totalCapped?: boolean; total?: number; /** True only when a gym was skipped. */ partial?: boolean; skippedInactiveTenantCount?: number; skippedUnprovisionedTenantCount?: number }
 
 export interface ActionFlag { allowed: boolean; reasonCode?: string | null }
 
@@ -182,6 +182,11 @@ export const FAMILY_COPY = {
   prevPage: { en: 'Previous', ur: 'پچھلا', ar: 'السابق' },
   nextPage: { en: 'Next', ur: 'اگلا', ar: 'التالي' },
   // Server 338c6111. Machine-drafted ur/ar: native review needed.
+  // Server 05dd75c3. Machine-drafted ur/ar: native review needed.
+  listReloaded: { en: 'Your list changed, so it was reloaded from the start.', ur: 'آپ کی فہرست تبدیل ہو گئی، اس لیے اسے شروع سے دوبارہ لوڈ کیا گیا۔', ar: 'تغيّرت قائمتك، لذلك أُعيد تحميلها من البداية.' },
+  showMore: { en: 'Show more', ur: 'مزید دکھائیں', ar: 'عرض المزيد' },
+  listCountOf: { en: 'Showing {shown} of {total}', ur: '{total} میں سے {shown} دکھائے جا رہے ہیں', ar: 'عرض {shown} من {total}' },
+  listCountShown: { en: 'Showing {shown}', ur: '{shown} دکھائے جا رہے ہیں', ar: 'عرض {shown}' },
   familyLeft: { en: 'You are no longer part of this family plan.', ur: 'اب آپ اس فیملی پلان کا حصہ نہیں ہیں۔', ar: 'لم تعد جزءاً من خطة العائلة هذه.' },
   listPartial: { en: 'Some gyms could not be loaded, so this list may be incomplete. Try again in a moment.', ur: 'کچھ جمز لوڈ نہیں ہو سکے، اس لیے یہ فہرست نامکمل ہو سکتی ہے۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔', ar: 'تعذّر تحميل بعض النوادي، لذا قد تكون هذه القائمة غير مكتملة. حاول مجدداً بعد قليل.' },
   memberViewHint: { en: 'You are a member of this family plan.', ur: 'آپ اس فیملی پلان کے رکن ہیں۔', ar: 'أنت عضو في خطة العائلة هذه.' },
@@ -231,4 +236,10 @@ export function familyHref(ref: { id?: string; familyId?: string; businessId?: s
   if (ref.branchId) q.set('branchId', ref.branchId)
   const qs = q.toString()
   return `/traveler/families/${id}${qs ? `?${qs}` : ''}`
+}
+
+/** The list count line: an exact total only when the server says it is exact (totalCapped is false); otherwise just what is shown. */
+export function listCountText(shown: number, total: number | undefined, totalCapped: boolean | undefined, locale: Locale = 'en'): string {
+  const exact = typeof total === 'number' && totalCapped !== true && total >= shown
+  return FAMILY_COPY[exact ? 'listCountOf' : 'listCountShown'][locale].replace('{shown}', String(shown)).replace('{total}', String(total ?? ''))
 }

@@ -407,13 +407,13 @@ describe('My family (every route is live)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(ERROR_COPY_FALLBACK.member_cancel_not_allowed.en)
   })
 
-  it('GET /me/families sends paging and reads rows with plan, branch, payer name, role and pagination', async () => {
+  it('GET /me/families sends the cursor (never page or offset) and reads rows with plan, branch, payer name, role and pagination', async () => {
     const apiClient = (await import('@/lib/api/client')).default
     const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { data: { families: [{ familyId: 'fam-9', state: 'ACTIVE', isDraft: false, branchId: 'br', businessId: 'biz', familyPlanId: 'fp', membershipPlanId: 'mp', pricingOptionId: 'opt-f', memberCount: 3, createdAt: 'x', allowedActions: {}, planName: 'Gold', branchName: 'Main', primaryName: 'Ali K.', role: 'MEMBER' }] }, pagination: { total: 11, page: 2, limit: 10, totalPages: 2 } } } as any)
-    const r = await familiesApi.listFamilies({ page: 2, limit: 10 })
-    expect(get).toHaveBeenCalledWith('/me/families', { params: { page: 2, limit: 10 } })
+    const r = await familiesApi.listFamilies({ cursor: 'c1', limit: 10 })
+    expect(get).toHaveBeenCalledWith('/me/families', { params: { limit: 10, cursor: 'c1' } })
     expect(r.families[0]).toMatchObject({ id: 'fam-9', planName: 'Gold', branchName: 'Main', primaryName: 'Ali K.', role: 'MEMBER', pricingOptionId: 'opt-f' })
-    expect(r.pagination?.totalPages).toBe(2)
+    expect(r.total).toBe(11)
   })
 
   it('GET /me/families/:id reads family, members and the family allowedActions', async () => {
@@ -430,7 +430,7 @@ describe('My family (every route is live)', () => {
     { id: 'fam-2', familyId: 'fam-2', state: 'ACTIVE', isDraft: false, memberCount: 3, planName: 'Silver', branchName: 'City', primaryName: 'Ali K.', role: 'MEMBER' },
   ]
   it('the list shows plan and branch, state, role and links to the detail page', async () => {
-    vi.spyOn(familiesApi, 'listFamilies').mockResolvedValue({ families: rows, pagination: { total: 2, page: 1, limit: 10, totalPages: 1 } } as any)
+    vi.spyOn(familiesApi, 'listFamilies').mockResolvedValue({ families: rows, hasMore: false, nextCursor: null, total: 2 } as any)
     wrap(<FamiliesPage />)
     const draft = await screen.findByTestId('family-fam-1')
     expect(draft.textContent).toContain('Gold · Main')
@@ -442,18 +442,20 @@ describe('My family (every route is live)', () => {
     expect(member.textContent).toContain('Payer: Ali K.')
     expect(screen.getByTestId('family-fam-2-state').textContent).toBe('ACTIVE')
     expect(member.querySelector('a')!.getAttribute('href')).toBe('/traveler/families/fam-2')
-    expect(screen.queryByTestId('families-paging')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
   })
 
-  it('pages through the list with the server pagination', async () => {
+  it('shows more with the server cursor and appends the rows', async () => {
     const list = vi.spyOn(familiesApi, 'listFamilies').mockImplementation(async (p: any) =>
-      ({ families: [rows[p?.page === 2 ? 1 : 0]], pagination: { total: 11, page: p?.page ?? 1, limit: 10, totalPages: 2 } }) as any)
+      (p?.cursor ? { families: [rows[1]], hasMore: false, nextCursor: null } : { families: [rows[0]], hasMore: true, nextCursor: 'c1' }) as any)
     wrap(<FamiliesPage />)
     await screen.findByTestId('family-fam-1')
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(list).toHaveBeenCalledWith({ cursor: undefined, limit: 10 })
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
     await screen.findByTestId('family-fam-2')
-    expect(list).toHaveBeenLastCalledWith({ page: 2, limit: 10 })
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+    expect(list).toHaveBeenLastCalledWith({ cursor: 'c1', limit: 10 })
+    expect(screen.getByTestId('family-fam-1')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
   })
 
   describe('member view and the caller\'s own QR', () => {

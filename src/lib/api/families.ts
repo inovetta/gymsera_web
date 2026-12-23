@@ -1,4 +1,5 @@
 import apiClient from './client'
+import { resolveApiError } from './error-copy'
 import {
   FamilyDetail, FamilyDraft, FamilyInvitationSent, FamilyMemberRow, FamilyQuote, FamilyView, InboxInvitation, ListMeta, readFamilyQuote,
 } from '@/lib/families'
@@ -26,7 +27,42 @@ export function gymHeader(organizationId?: string | null) {
   return organizationId ? { headers: { 'X-Organization-Id': organizationId } } : undefined
 }
 
-const readListMeta = (d: any): ListMeta => ({
+/** Keyset cursor paging (server 05dd75c3): no cursor for the first page. Never page numbers or offsets. */
+export interface CursorParams { cursor?: string; limit?: number }
+const cursorConfig = (p?: CursorParams) => {
+  const params: Record<string, string | number> = {}
+  if (p?.limit) params.limit = p.limit
+  if (p?.cursor) params.cursor = p.cursor
+  return Object.keys(params).length ? { params } : {}
+}
+export const isCursorRejected = (err: unknown) => resolveApiError(err).code === 'family_cursor_invalid'
+export const WALK_MAX_PAGES = 5
+
+/** Follow cursors until `match` finds a row; at most WALK_MAX_PAGES pages. A rejected cursor restarts once from the first page. */
+async function walkCursor<T>(fetchPage: (cursor?: string) => Promise<{ rows: T[]; nextCursor?: string | null; hasMore?: boolean }>, match: (row: T) => boolean): Promise<T | undefined> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let cursor: string | undefined
+    try {
+      for (let i = 0; i < WALK_MAX_PAGES; i++) {
+        const page = await fetchPage(cursor)
+        const hit = page.rows.find(match)
+        if (hit) return hit
+        if (page.hasMore === false || !page.nextCursor) return undefined
+        cursor = page.nextCursor
+      }
+      return undefined
+    } catch (err) {
+      if (attempt === 0 && isCursorRejected(err)) continue
+      throw err
+    }
+  }
+  return undefined
+}
+
+const readListMeta = (d: any, p?: any): ListMeta => ({
+  nextCursor: typeof d?.nextCursor === 'string' && d.nextCursor ? d.nextCursor : null,
+  totalCapped: d?.totalCapped === true,
+  total: typeof p?.total === 'number' ? p.total : undefined,
   hasMore: typeof d?.hasMore === 'boolean' ? d.hasMore : undefined,
   partial: d?.partial === true,
   skippedInactiveTenantCount: Number(d?.skippedInactiveTenantCount) || 0,
@@ -55,10 +91,18 @@ export const familiesApi = {
   listInvitations: async (organizationId?: string): Promise<InboxInvitation[]> => (await familiesApi.listInvitationsPage(organizationId)).invitations,
 
   /** The inbox with the server's list notes (partial, skipped gym counts). */
-  listInvitationsPage: async (organizationId?: string, params?: { page?: number; limit?: number }): Promise<{ invitations: InboxInvitation[]; pagination?: { total: number; page: number; limit: number; totalPages: number } } & ListMeta> => {
-    const { data } = await apiClient.get('/me/family-invitations', { ...(params ? { params } : {}), ...gymHeader(organizationId) })
-    return { invitations: data?.data?.invitations ?? [], pagination: data?.pagination ?? data?.data?.pagination, ...readListMeta(data?.data) }
+  listInvitationsPage: async (organizationId?: string, params?: CursorParams): Promise<{ invitations: InboxInvitation[] } & ListMeta> => {
+    const { data } = await apiClient.get('/me/family-invitations', { ...cursorConfig(params), ...gymHeader(organizationId) })
+    return { invitations: data?.data?.invitations ?? [], ...readListMeta(data?.data, data?.pagination ?? data?.data?.pagination) }
   },
+
+  /** One invitation by id, following cursors (at most WALK_MAX_PAGES pages of 20), never one large request. */
+  findInvitation: async (invitationId: string, organizationId?: string): Promise<InboxInvitation | null> =>
+    (await walkCursor(async (cursor) => { const r = await familiesApi.listInvitationsPage(organizationId, { cursor, limit: 20 }); return { rows: r.invitations, nextCursor: r.nextCursor, hasMore: r.hasMore } }, (i) => i.id === invitationId)) ?? null,
+
+  /** One family row by id, following cursors (at most WALK_MAX_PAGES pages of 20). */
+  findFamilyRow: async (familyId: string, organizationId?: string): Promise<FamilyView | null> =>
+    (await walkCursor(async (cursor) => { const r = await familiesApi.listFamilies({ cursor, limit: 20 }, organizationId); return { rows: r.families, nextCursor: r.nextCursor, hasMore: r.hasMore } }, (f) => f.id === familyId)) ?? null,
 
   accept: async (invitationId: string, organizationId?: string): Promise<{ familyId: string; familyMemberId?: string; state: string }> => {
     const { data } = await apiClient.post(`/me/family-invitations/${invitationId}/accept`, {}, gymHeader(organizationId))
@@ -84,10 +128,10 @@ export const familiesApi = {
   // ── Live (c51fa82): payer reads and the member QR ──
 
   /** Every family where the caller is the payer or an accepted member, any state, newest first. */
-  listFamilies: async (params?: { page?: number; limit?: number }, organizationId?: string): Promise<{ families: FamilyView[]; pagination?: { total: number; page: number; limit: number; totalPages: number } } & ListMeta> => {
-    const { data } = await apiClient.get('/me/families', { ...(params ? { params } : {}), ...gymHeader(organizationId) })
+  listFamilies: async (params?: CursorParams, organizationId?: string): Promise<{ families: FamilyView[] } & ListMeta> => {
+    const { data } = await apiClient.get('/me/families', { ...cursorConfig(params), ...gymHeader(organizationId) })
     const rows = (data?.data?.families ?? []) as FamilyView[]
-    return { families: rows.map((f) => ({ ...f, id: f.id ?? f.familyId })), pagination: data?.pagination ?? data?.data?.pagination, ...readListMeta(data?.data) }
+    return { families: rows.map((f) => ({ ...f, id: f.id ?? f.familyId })), ...readListMeta(data?.data, data?.pagination ?? data?.data?.pagination) }
   },
 
   getFamily: async (familyId: string, organizationId?: string): Promise<FamilyDetail> => {

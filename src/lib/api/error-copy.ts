@@ -486,6 +486,12 @@ export const ERROR_COPY_FALLBACK: Record<string, ErrorCopyEntry> = {
     ar: 'هذه الصفحة من عائلاتك بعيدة جداً في القائمة. ارجع إلى الصفحات الأولى.',
     action: 'none',
   },
+  family_cursor_invalid: {
+    en: 'Your list changed, so it was reloaded from the start.',
+    ur: 'آپ کی فہرست تبدیل ہو گئی، اس لیے اسے شروع سے دوبارہ لوڈ کیا گیا۔',
+    ar: 'تغيّرت قائمتك، لذلك أُعيد تحميلها من البداية.',
+    action: 'retry',
+  },
   family_list_membership_window_exceeded: {
     en: 'You are in too many families to list at once. Please contact support.',
     ur: 'آپ بہت زیادہ فیملیز میں شامل ہیں، سب ایک ساتھ نہیں دکھائی جا سکتیں۔ براہِ کرم سپورٹ سے رابطہ کریں۔',

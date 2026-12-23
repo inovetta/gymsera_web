@@ -162,63 +162,6 @@ describe('partial lists', () => {
   })
 })
 
-describe('paging uses hasMore, never partial (server 2c3bef9f)', () => {
-  const rows = (n: number) => Array.from({ length: n }, (_, i) => memberRow({ id: `fam-${i}`, familyId: `fam-${i}` })) as any
-
-  it('families: partial true with hasMore false shows the note but no next page', async () => {
-    vi.spyOn(familiesApi, 'listFamilies').mockResolvedValue({ families: rows(2), partial: true, hasMore: false, pagination: { total: 2, page: 1, limit: 10, totalPages: 1 } })
-    wrap(<FamiliesPage />)
-    await screen.findByTestId('family-fam-0')
-    expect(screen.getByTestId('list-partial')).toBeTruthy()
-    expect(screen.queryByTestId('families-paging')).toBeNull()
-  })
-
-  it('families: hasMore true without partial shows Next and no gym note, and Next asks for page 2', async () => {
-    const list = vi.spyOn(familiesApi, 'listFamilies').mockResolvedValue({ families: rows(2), partial: false, hasMore: true, pagination: { total: 30, page: 1, limit: 10, totalPages: 3 } })
-    wrap(<FamiliesPage />)
-    await screen.findByTestId('family-fam-0')
-    expect(screen.queryByTestId('list-partial')).toBeNull()
-    const next = screen.getByRole('button', { name: FAMILY_COPY.nextPage.en }) as HTMLButtonElement
-    expect(next.disabled).toBe(false)
-    fireEvent.click(next)
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ page: 2, limit: 10 }))
-  })
-
-  it('families: the last page of the 200-row window disables Next even when totalPages is larger', async () => {
-    vi.spyOn(familiesApi, 'listFamilies').mockResolvedValue({ families: rows(2), hasMore: false, pagination: { total: 450, page: 1, limit: 10, totalPages: 45 } })
-    wrap(<FamiliesPage />)
-    await screen.findByTestId('family-fam-0')
-    expect((screen.getByRole('button', { name: FAMILY_COPY.nextPage.en }) as HTMLButtonElement).disabled).toBe(true)
-  })
-
-  it('invitations: hasMore pages the inbox, partial does not', async () => {
-    const inv = (id: string) => ({ id, state: 'INVITED', expiresAt: '2099-01-01T00:00:00Z' })
-    const page = vi.spyOn(familiesApi, 'listInvitationsPage').mockResolvedValue({ invitations: [inv('a')], partial: true, hasMore: false } as any)
-    const a = wrap(<FamilyInvitationsPage />)
-    await screen.findByTestId('family-invitation-a')
-    expect(screen.getByTestId('list-partial')).toBeTruthy()
-    expect(screen.queryByTestId('invitations-paging')).toBeNull()
-    a.unmount()
-    page.mockResolvedValue({ invitations: [inv('a')], partial: false, hasMore: true } as any)
-    wrap(<FamilyInvitationsPage />)
-    await screen.findByTestId('family-invitation-a')
-    expect(screen.queryByTestId('list-partial')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: FAMILY_COPY.nextPage.en }))
-    await waitFor(() => expect(page).toHaveBeenLastCalledWith(undefined, { page: 2, limit: 20 }))
-  })
-
-  it('the API reads hasMore (true, false, or absent)', async () => {
-    const client = (await import('@/lib/api/client')).default
-    const get = vi.spyOn(client, 'get')
-    get.mockResolvedValueOnce({ data: { data: { families: [], hasMore: true } } } as any)
-    expect((await familiesApi.listFamilies()).hasMore).toBe(true)
-    get.mockResolvedValueOnce({ data: { data: { invitations: [], hasMore: false } } } as any)
-    expect((await familiesApi.listInvitationsPage()).hasMore).toBe(false)
-    get.mockResolvedValueOnce({ data: { data: { families: [] } } } as any)
-    expect((await familiesApi.listFamilies()).hasMore).toBeUndefined()
-  })
-})
-
 describe('member screen uses the member row (server 2c3bef9f)', () => {
   it('shows the branch name from the member\'s own row and keeps its false invite and remove actions', async () => {
     const d = memberDetail()

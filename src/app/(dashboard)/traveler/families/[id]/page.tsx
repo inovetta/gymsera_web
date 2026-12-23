@@ -35,8 +35,8 @@ function FamilyPage() {
   // 404 family_not_found is also what a person who was declined, removed, replaced or has expired now gets.
   const left = detail.isError && status === 404 && resolveApiError(detail.error).code === 'family_not_found'
   const notPayer = detail.isError && (status === 403 || status === 404)
-  const drafts = useQuery({ queryKey: ['my-families', 'all'], queryFn: () => familiesApi.listFamilies({ limit: 100 }), enabled: needDraftRow || notPayer || isMember, retry: false })
-  const row = (drafts.data?.families ?? []).find((f) => f.id === id)
+  const drafts = useQuery({ queryKey: ['my-family-row', id], queryFn: () => familiesApi.findFamilyRow(id), enabled: needDraftRow || notPayer || isMember, retry: false })
+  const row = drafts.data ?? undefined
   // The page address (?businessId=) is only a hint for loading the plan; the server finds the gym itself.
   const businessId = linkBusinessId || row?.businessId || detail.data?.family?.businessId || ''
   const organizationId = detail.data?.family?.organizationId || row?.organizationId || undefined
