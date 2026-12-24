@@ -152,3 +152,26 @@ export function audienceLabel(audience: PlanAudience | string | null | undefined
   if (audience === 'MEN') return 'Men only'
   return null
 }
+
+/**
+ * Copy the browser itself writes around the server's prices. Server text (labels, comparison sentences, descriptions)
+ * is never in here: it is shown as sent. Urdu and Arabic are machine-drafted and need native-speaker review.
+ */
+export type PriceLocale = 'en' | 'ur' | 'ar'
+export const PRICING_COPY = {
+  perMonth: { en: '{amount} per month', ur: '{amount} فی مہینہ', ar: '{amount} شهرياً' },
+  save: { en: 'Save {amount}', ur: '{amount} بچائیں', ar: 'وفّر {amount}' },
+  planPrice: { en: 'Plan price', ur: 'پلان کی قیمت', ar: 'سعر الخطة' },
+  durations: { en: '{name} durations', ur: '{name} کی مدتیں', ar: 'مدد {name}' },
+} as const
+export type PricingKey = keyof typeof PRICING_COPY
+
+export function priceText(key: PricingKey, locale: PriceLocale = 'en', vars: Record<string, string> = {}): string {
+  const entry = PRICING_COPY[key]
+  let out: string = entry[locale] || entry.en
+  for (const [k, v] of Object.entries(vars)) out = out.split(`{${k}}`).join(v)
+  return out
+}
+
+/** The text direction of a copy language. The site has no locale setting yet; callers pass it down. */
+export const dirOf = (locale: PriceLocale = 'en'): 'ltr' | 'rtl' => (locale === 'en' ? 'ltr' : 'rtl')

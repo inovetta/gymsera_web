@@ -1,13 +1,13 @@
 'use client'
 
 import { Calendar, Info } from 'lucide-react'
-import { Quote, formatAmount, visibleQuoteLines } from '@/lib/pricing'
+import { Quote, formatAmount, visibleQuoteLines, priceText, dirOf, PriceLocale } from '@/lib/pricing'
 import { formatCalendarDate } from '@/lib/utils'
 import { isReferralLine, REFERRAL_COPY } from '@/lib/referral'
 
-/** The membership line carries the option's label; the migration's generic "Default" is written "Plan price". */
-function lineLabel(line: { type: string; description: string; memberName?: string | null }): string {
-  if (line.type === 'MEMBERSHIP' && !line.memberName && (!line.description || line.description.trim().toLowerCase() === 'default')) return 'Plan price'
+/** The membership line carries the option's label; the migration's generic "Default" is shown as the localized plan-price label. */
+function lineLabel(line: { type: string; description: string; memberName?: string | null }, locale: PriceLocale): string {
+  if (line.type === 'MEMBERSHIP' && !line.memberName && (!line.description || line.description.trim().toLowerCase() === 'default')) return priceText('planPrice', locale)
   return line.description
 }
 
@@ -15,11 +15,11 @@ function lineLabel(line: { type: string; description: string; memberName?: strin
  * NEW-432: the server's quote, printed. Lines, total, labels and dates are shown exactly as sent; the
  * browser adds nothing up. `taxLine: null` draws no tax row.
  */
-export function QuoteBreakdown({ quote, currency, title }: { quote: Quote; currency?: string; title?: string }) {
+export function QuoteBreakdown({ quote, currency, title, locale = 'en' }: { quote: Quote; currency?: string; title?: string; locale?: PriceLocale }) {
   const cur = quote.currency || currency
   const lines = visibleQuoteLines(quote)
   return (
-    <div className="space-y-3" data-testid="quote-breakdown">
+    <div className="space-y-3" data-testid="quote-breakdown" dir={dirOf(locale)}>
       {title && <p className="text-sm font-semibold">{title}</p>}
       <div className="bg-muted rounded-xl p-4 space-y-2">
         {quote.durationLabel && (
@@ -46,7 +46,7 @@ export function QuoteBreakdown({ quote, currency, title }: { quote: Quote; curre
                   {typeof line.slotNumber === 'number' ? `${line.slotNumber}. ` : ''}{line.memberName}
                 </span>
               )}
-              {lineLabel(line)}
+              {lineLabel(line, locale)}
             </span>
             <span className="font-medium shrink-0">{formatAmount(line.amount, cur)}</span>
           </div>

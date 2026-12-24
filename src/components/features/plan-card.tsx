@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { Check, Zap } from 'lucide-react'
 import { MembershipPlan, PricingOption } from '@/types'
 import { Badge } from '@/components/ui/badge'
@@ -9,7 +9,7 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import { famText, familyOptions, sizeText } from '@/lib/families'
-import { audienceLabel, defaultOption, formatAmount, fromPrice, purchasableOptions } from '@/lib/pricing'
+import { audienceLabel, defaultOption, dirOf, formatAmount, fromPrice, priceText, purchasableOptions, PriceLocale } from '@/lib/pricing'
 
 interface PlanCardProps {
   plan: MembershipPlan
@@ -18,6 +18,8 @@ interface PlanCardProps {
   highlighted?: boolean
   /** NEW-434: starts the family flow for a FAMILY option that carries the server's family plan. */
   onStartFamily?: (plan: MembershipPlan, option: PricingOption) => void
+  /** Language of the copy the browser writes around server prices. The site has no locale setting yet: English by default. */
+  locale?: PriceLocale
 }
 
 const defaultFeatures = [
@@ -26,7 +28,7 @@ const defaultFeatures = [
   'Free parking',
 ]
 
-export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily }: PlanCardProps) {
+export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily, locale = 'en' }: PlanCardProps) {
   const features = plan.features?.length ? plan.features : defaultFeatures
   // NEW-432: one card per plan; the durations are chips and every number on them is the server's.
   const options = purchasableOptions(plan)
@@ -36,6 +38,28 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
   const currency = plan.currency
   const audienceBadge = audienceLabel(plan.audience)
   const family = onStartFamily ? familyOptions(plan) : []
+
+  // A radio group has one tab stop (the checked row); arrows move and select, Space selects. In a right-to-left page the
+  // horizontal arrows swap, as the ARIA pattern says.
+  const onRadioKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const rtl = dirOf(locale) === 'rtl'
+    const next = ['ArrowDown', rtl ? 'ArrowLeft' : 'ArrowRight']
+    const prev = ['ArrowUp', rtl ? 'ArrowRight' : 'ArrowLeft']
+    const rows = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'))
+    const at = rows.findIndex((r) => r === document.activeElement)
+    if (at < 0) return
+    let to = at
+    if (next.includes(e.key)) to = (at + 1) % rows.length
+    else if (prev.includes(e.key)) to = (at - 1 + rows.length) % rows.length
+    else if (e.key === 'Home') to = 0
+    else if (e.key === 'End') to = rows.length - 1
+    else if (e.key !== ' ') return
+    e.preventDefault()
+    const id = options[to]?.id
+    if (!id) return
+    setPickedId(id)
+    rows[to].focus()
+  }
 
   return (
     <Card className={cn(
@@ -47,7 +71,7 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
       {plan.isTrial && (
         <div className="absolute -top-3 left-1/2 -translate-x-1/2">
           <Badge className="bg-primary text-primary-foreground px-3 py-1">
-            <Zap className="h-3 w-3 mr-1" />
+            <Zap className="h-3 w-3 me-1" />
             Trial Plan
           </Badge>
         </div>
@@ -86,7 +110,7 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
                   Save {String(plan.savings.percent)}%{plan.savings.comparisonLabel ? ` ${plan.savings.comparisonLabel}` : ''}
                 </Badge>
               )}
-              <div role="radiogroup" aria-label={`${plan.name} durations`} data-testid="plan-durations" className="mt-3 space-y-2">
+              <div role="radiogroup" aria-label={priceText('durations', locale, { name: plan.name })} data-testid="plan-durations" dir={dirOf(locale)} className="mt-3 space-y-2" onKeyDown={onRadioKey}>
                 {options.map((o) => {
                   const cur = o.currency || currency
                   const selected = o.id === picked?.id
@@ -98,10 +122,11 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
                       type="button"
                       role="radio"
                       aria-checked={selected}
+                      tabIndex={selected ? 0 : -1}
                       data-testid={`duration-${o.id}`}
                       onClick={() => setPickedId(o.id)}
                       className={cn(
-                        'w-full rounded-xl border px-3 py-2 text-left text-sm transition-colors',
+                        'w-full rounded-xl border px-3 py-2 text-start text-sm transition-colors',
                         selected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:border-primary/60'
                       )}
                     >
@@ -111,12 +136,12 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
                       </span>
                       {perMonth && (
                         <span className="block text-xs text-muted-foreground" data-testid={`duration-per-month-${o.id}`}>
-                          {formatAmount(o.effectiveMonthly, cur)} per month
+                          {priceText('perMonth', locale, { amount: formatAmount(o.effectiveMonthly, cur) })}
                         </span>
                       )}
                       {o.savings && (
                         <span className="block text-xs text-success" data-testid={`duration-saving-${o.id}`}>
-                          Save {formatAmount(o.savings.amount, cur)}{o.savings.comparisonLabel ? ` ${o.savings.comparisonLabel}` : ''}
+                          {priceText('save', locale, { amount: formatAmount(o.savings.amount, cur) })}{o.savings.comparisonLabel ? ` ${o.savings.comparisonLabel}` : ''}
                         </span>
                       )}
                     </button>

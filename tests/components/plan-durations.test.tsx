@@ -1,12 +1,15 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { PlanCard } from '@/components/features/plan-card'
 import { SubscribeFlowDialog } from '@/components/features/subscribe-flow-dialog'
 import { subscriptionsApi } from '@/lib/api/subscriptions'
 import { discoveryApi } from '@/lib/api/discovery'
-import { readQuote } from '@/lib/pricing'
+import { QuoteBreakdown } from '@/components/features/quote-breakdown'
+import { readQuote, PRICING_COPY, priceText, dirOf } from '@/lib/pricing'
+import fs from 'fs'
+import path from 'path'
 
 /**
  * The plan "Essential" as GET /discovery/businesses/:id sends it (production, 2026-12-24): a Default 1 month option,
@@ -105,5 +108,128 @@ describe('confirm dialog: the chosen duration', () => {
     vi.spyOn(subscriptionsApi, 'getQuote').mockResolvedValue(readQuote(quote()))
     dialog()
     expect(await screen.findByTestId('quote-line-MEMBERSHIP')).toHaveTextContent('Quarterly')
+  })
+})
+
+const FIXED_LEFT_RIGHT = /(^|\s)(text-left|text-right|ml-|mr-|pl-|pr-|left-|right-|float-left|float-right)/
+
+describe('localized copy', () => {
+  it('every client-written string has English, Urdu and Arabic', () => {
+    for (const [key, entry] of Object.entries(PRICING_COPY)) {
+      for (const l of ['en', 'ur', 'ar'] as const) expect(entry[l], `${key}.${l}`).toBeTruthy()
+      expect(entry.ur).not.toBe(entry.en)
+      expect(entry.ar).not.toBe(entry.en)
+    }
+  })
+
+  it('the components take their wording from the copy table, not from literals', () => {
+    for (const f of ['plan-card.tsx', 'quote-breakdown.tsx']) {
+      const src = fs.readFileSync(path.join(process.cwd(), 'src/components/features', f), 'utf8')
+      expect(src, f).not.toMatch(/per month|Plan price|\} durations/)
+      expect(src, f).toContain('priceText(')
+    }
+  })
+
+  it('Arabic and Urdu rows use the copy table; the server comparison text stays as sent', () => {
+    for (const l of ['ar', 'ur'] as const) {
+      const { unmount } = wrap(<PlanCard plan={essential} onSubscribe={() => {}} locale={l} />)
+      expect(screen.getByTestId('duration-per-month-o-q')).toHaveTextContent(priceText('perMonth', l, { amount: 'Rs 2,100' }).replace(/\s+/g, ' ').trim().replace('Rs 2,100', '').trim())
+      expect(screen.getByTestId('duration-per-month-o-q').textContent).not.toContain('per month')
+      const saving = screen.getByTestId('duration-saving-o-q').textContent ?? ''
+      expect(saving).toContain(PRICING_COPY.save[l].replace('{amount}', '').trim())
+      expect(saving).toContain('3 months at monthly price')
+      expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-label', priceText('durations', l, { name: 'Essential' }))
+      unmount()
+    }
+  })
+
+  it('"Default" becomes the localized "Plan price" only when the server label is the generic one', () => {
+    const q = (description: string) => readQuote(quote({ lines: [{ type: 'MEMBERSHIP', description, amount: '2500.00' }] }))
+    const { unmount } = wrap(<QuoteBreakdown quote={q('Default')} locale="ar" />)
+    expect(screen.getByTestId('quote-line-MEMBERSHIP')).toHaveTextContent(PRICING_COPY.planPrice.ar)
+    unmount()
+    wrap(<QuoteBreakdown quote={q('Quarterly')} locale="ar" />)
+    expect(screen.getByTestId('quote-line-MEMBERSHIP')).toHaveTextContent('Quarterly')
+    expect(screen.getByTestId('quote-line-MEMBERSHIP')).not.toHaveTextContent(PRICING_COPY.planPrice.ar)
+  })
+})
+
+describe('direction', () => {
+  it('Urdu and Arabic render the rows and the quote right-to-left; English stays left-to-right', () => {
+    expect(dirOf('en')).toBe('ltr')
+    for (const l of ['ar', 'ur'] as const) {
+      const { unmount } = wrap(<><PlanCard plan={essential} locale={l} /><QuoteBreakdown quote={readQuote(quote())} locale={l} /></>)
+      expect(screen.getByTestId('plan-durations')).toHaveAttribute('dir', 'rtl')
+      expect(screen.getByTestId('quote-breakdown')).toHaveAttribute('dir', 'rtl')
+      unmount()
+    }
+    wrap(<PlanCard plan={essential} />)
+    expect(screen.getByTestId('plan-durations')).toHaveAttribute('dir', 'ltr')
+  })
+
+  it('the rows and the quote use logical alignment only (no left/right classes)', () => {
+    wrap(<><PlanCard plan={essential} /><QuoteBreakdown quote={readQuote(quote())} /></>)
+    const nodes = [...screen.getByTestId('plan-durations').querySelectorAll('*'), ...screen.getByTestId('quote-breakdown').querySelectorAll('*'), screen.getByTestId('plan-durations')]
+    for (const n of nodes) expect(n.getAttribute('class') ?? '', n.outerHTML.slice(0, 80)).not.toMatch(FIXED_LEFT_RIGHT)
+    expect(screen.getAllByRole('radio')[0].className).toContain('text-start')
+  })
+})
+
+describe('375 px phone', () => {
+  it('the rows fill the card width and carry no fixed width, so nothing overflows', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 375, configurable: true })
+    window.dispatchEvent(new Event('resize'))
+    wrap(<PlanCard plan={essential} />)
+    for (const r of screen.getAllByRole('radio')) {
+      expect(r.className).toContain('w-full')
+      expect(r.className).not.toMatch(/(^|\s)(w-\[|min-w-|whitespace-nowrap)/)
+    }
+    expect(screen.getByTestId('plan-durations').className).not.toMatch(/flex-nowrap|overflow-x/)
+  })
+})
+
+describe('keyboard: one radio group', () => {
+  const rows = () => screen.getAllByRole('radio')
+  it('only the checked row is a tab stop', () => {
+    wrap(<PlanCard plan={essential} />)
+    expect(rows().map((r) => r.getAttribute('tabindex'))).toEqual(['0', '-1', '-1'])
+  })
+
+  it('arrow keys move focus and select; they wrap; Home and End jump', () => {
+    const onSubscribe = vi.fn()
+    wrap(<PlanCard plan={essential} onSubscribe={onSubscribe} />)
+    rows()[0].focus()
+    fireEvent.keyDown(rows()[0], { key: 'ArrowDown' })
+    expect(rows()[1]).toHaveAttribute('aria-checked', 'true')
+    expect(document.activeElement).toBe(rows()[1])
+    expect(rows().map((r) => r.getAttribute('tabindex'))).toEqual(['-1', '0', '-1'])
+    fireEvent.keyDown(rows()[1], { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(rows()[2])
+    fireEvent.keyDown(rows()[2], { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(rows()[0])
+    fireEvent.keyDown(rows()[0], { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(rows()[2])
+    fireEvent.keyDown(rows()[2], { key: 'Home' })
+    expect(rows()[0]).toHaveAttribute('aria-checked', 'true')
+    fireEvent.keyDown(rows()[0], { key: 'End' })
+    expect(rows()[2]).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Subscribe Now' }))
+    expect(onSubscribe).toHaveBeenCalledWith(essential, essential.pricingOptions[3])
+  })
+
+  it('Space selects the focused row', () => {
+    wrap(<PlanCard plan={essential} />)
+    rows()[1].focus()
+    fireEvent.keyDown(rows()[1], { key: ' ' })
+    expect(rows()[1]).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('in a right-to-left page the horizontal arrows swap', () => {
+    wrap(<PlanCard plan={essential} locale="ar" />)
+    rows()[0].focus()
+    fireEvent.keyDown(rows()[0], { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(rows()[1])
+    fireEvent.keyDown(rows()[1], { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(rows()[0])
   })
 })
