@@ -5,6 +5,12 @@ import { Quote, formatAmount, visibleQuoteLines } from '@/lib/pricing'
 import { formatCalendarDate } from '@/lib/utils'
 import { isReferralLine, REFERRAL_COPY } from '@/lib/referral'
 
+/** The membership line carries the option's label; the migration's generic "Default" is written "Plan price". */
+function lineLabel(line: { type: string; description: string; memberName?: string | null }): string {
+  if (line.type === 'MEMBERSHIP' && !line.memberName && (!line.description || line.description.trim().toLowerCase() === 'default')) return 'Plan price'
+  return line.description
+}
+
 /**
  * NEW-432: the server's quote, printed. Lines, total, labels and dates are shown exactly as sent; the
  * browser adds nothing up. `taxLine: null` draws no tax row.
@@ -40,7 +46,7 @@ export function QuoteBreakdown({ quote, currency, title }: { quote: Quote; curre
                   {typeof line.slotNumber === 'number' ? `${line.slotNumber}. ` : ''}{line.memberName}
                 </span>
               )}
-              {line.description}
+              {lineLabel(line)}
             </span>
             <span className="font-medium shrink-0">{formatAmount(line.amount, cur)}</span>
           </div>

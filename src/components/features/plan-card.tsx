@@ -86,23 +86,42 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
                   Save {String(plan.savings.percent)}%{plan.savings.comparisonLabel ? ` ${plan.savings.comparisonLabel}` : ''}
                 </Badge>
               )}
-              <div role="radiogroup" aria-label={`${plan.name} durations`} className="mt-3 flex flex-wrap gap-2">
-                {options.map((o) => (
-                  <button
-                    key={o.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={o.id === picked?.id}
-                    onClick={() => setPickedId(o.id)}
-                    className={cn(
-                      'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                      o.id === picked?.id ? 'border-primary bg-primary text-primary-foreground' : 'hover:border-primary/60'
-                    )}
-                  >
-                    {o.durationLabel || o.label}
-                    {o.savings && <span className="ml-1 opacity-80">· Save {String(o.savings.percent)}%</span>}
-                  </button>
-                ))}
+              <div role="radiogroup" aria-label={`${plan.name} durations`} data-testid="plan-durations" className="mt-3 space-y-2">
+                {options.map((o) => {
+                  const cur = o.currency || currency
+                  const selected = o.id === picked?.id
+                  // Every figure below is the server's: price, per-month rate, saving amount and its comparison text.
+                  const perMonth = o.durationUnit === 'MONTH' && Number(o.durationValue) > 1 && o.effectiveMonthly !== null && o.effectiveMonthly !== undefined && o.effectiveMonthly !== ''
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      data-testid={`duration-${o.id}`}
+                      onClick={() => setPickedId(o.id)}
+                      className={cn(
+                        'w-full rounded-xl border px-3 py-2 text-left text-sm transition-colors',
+                        selected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:border-primary/60'
+                      )}
+                    >
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="font-medium">{o.durationLabel || o.label}</span>
+                        <span className="font-semibold">{formatAmount(o.price, cur)}</span>
+                      </span>
+                      {perMonth && (
+                        <span className="block text-xs text-muted-foreground" data-testid={`duration-per-month-${o.id}`}>
+                          {formatAmount(o.effectiveMonthly, cur)} per month
+                        </span>
+                      )}
+                      {o.savings && (
+                        <span className="block text-xs text-success" data-testid={`duration-saving-${o.id}`}>
+                          Save {formatAmount(o.savings.amount, cur)}{o.savings.comparisonLabel ? ` ${o.savings.comparisonLabel}` : ''}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
               </div>
             </>
           ) : (

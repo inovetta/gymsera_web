@@ -69,7 +69,7 @@ describe('plan card: one card per plan', () => {
     expect(screen.getByTestId('plan-price')).toHaveTextContent('4,000')
     expect(screen.getByTestId('plan-from-price')).toHaveTextContent('From')
     expect(screen.getByTestId('plan-savings')).toHaveTextContent('Save 5% against 3 monthly payments')
-    expect(screen.getAllByRole('radio').map((c) => c.textContent)).toEqual(['1 month', '3 months· Save 5%', '1 day'])
+    expect(screen.getAllByRole('radio').map((c) => (c.textContent ?? '').replace(/\s/g, ' '))).toEqual(['1 monthRs 4,000', '3 monthsRs 11,400Rs 3,800 per monthSave Rs 600 against 3 monthly payments', '1 dayRs 300'])
     expect(screen.getByRole('radio', { name: /^1 month/ })).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByRole('button', { name: 'Choose a duration' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Subscribe Now' }))
