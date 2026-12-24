@@ -9,7 +9,7 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { formatCurrency, formatDuration } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import { famText, familyOptions, sizeText } from '@/lib/families'
-import { audienceLabel, defaultOption, dirOf, formatAmount, fromPrice, priceText, purchasableOptions, PriceLocale } from '@/lib/pricing'
+import { audienceLabel, defaultOption, dirOf, formatAmount, fromPrice, periodText, priceText, purchasableOptions, savingLine, PriceLocale } from '@/lib/pricing'
 
 interface PlanCardProps {
   plan: MembershipPlan
@@ -22,22 +22,30 @@ interface PlanCardProps {
   locale?: PriceLocale
 }
 
-const defaultFeatures = [
-  'Full gym access',
-  'Locker room access',
-  'Free parking',
-]
+const defaultFeatureKeys = ['featAccess', 'featLocker', 'featParking'] as const
 
 export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily, locale = 'en' }: PlanCardProps) {
-  const features = plan.features?.length ? plan.features : defaultFeatures
+  const features = plan.features?.length ? plan.features : defaultFeatureKeys.map((k) => priceText(k, locale))
   // NEW-432: one card per plan; the durations are chips and every number on them is the server's.
   const options = purchasableOptions(plan)
   const [pickedId, setPickedId] = useState<string | null>(null)
   // The shortest monthly option is chosen to begin with, so the price shows at once.
   const picked = options.find((o) => o.id === pickedId) ?? defaultOption(options)
   const currency = plan.currency
-  const audienceBadge = audienceLabel(plan.audience)
+  const audienceBadge = audienceLabel(plan.audience, locale)
   const family = onStartFamily ? familyOptions(plan) : []
+  // English keeps the server's sentence. Any other language is built from the numbers: the percent, and the period of the
+  // option that carries the same saving, so no English comparison text is mixed in.
+  const legacyUnit = ({ DAILY: 'DAY', WEEKLY: 'WEEK', MONTHLY: 'MONTH', YEARLY: 'YEAR' } as Record<string, string>)[plan.durationType]
+  const legacyDuration = locale === 'en' ? formatDuration(plan.durationType, plan.durationValue) : (periodText(legacyUnit, plan.durationValue, locale) ?? String(plan.durationValue))
+  const planSavingText = (() => {
+    if (!plan.savings) return ''
+    const percent = String(plan.savings.percent)
+    if (locale === 'en') return `${priceText('savePercent', 'en', { percent })}${plan.savings.comparisonLabel ? ` ${plan.savings.comparisonLabel}` : ''}`
+    const same = options.find((o) => o.savings && String(o.savings.amount) === String(plan.savings!.amount))
+    const period = same ? periodText(same.durationUnit, same.durationValue, locale) : null
+    return period ? priceText('savePercentOver', locale, { percent, period }) : priceText('savePercent', locale, { percent })
+  })()
 
   // A radio group has one tab stop (the checked row); arrows move and select, Space selects. In a right-to-left page the
   // horizontal arrows swap, as the ARIA pattern says.
@@ -72,7 +80,7 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
         <div className="absolute -top-3 left-1/2 -translate-x-1/2">
           <Badge className="bg-primary text-primary-foreground px-3 py-1">
             <Zap className="h-3 w-3 me-1" />
-            Trial Plan
+            {priceText('trialPlan', locale)}
           </Badge>
         </div>
       )}
@@ -94,20 +102,20 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
           {options.length > 0 ? (
             <>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-primary" data-testid="plan-price">{formatAmount(picked?.price, picked?.currency || currency)}</span>
+                <span className="text-3xl font-bold text-primary" data-testid="plan-price">{formatAmount(picked?.price, picked?.currency || currency, locale)}</span>
                 {picked?.durationLabel && <span className="text-muted-foreground text-sm">/ {picked.durationLabel}</span>}
               </div>
               {picked && picked.effectiveMonthly !== null && picked.effectiveMonthly !== undefined && picked.effectiveMonthly !== '' && (
                 <p className="text-xs text-muted-foreground mt-1" data-testid="plan-effective-monthly">
-                  {formatAmount(picked.effectiveMonthly, picked.currency || currency)} a month
+                  {priceText('aMonth', locale, { amount: formatAmount(picked.effectiveMonthly, picked.currency || currency, locale) })}
                 </p>
               )}
               {plan.startingPrice != null && plan.startingPrice !== '' && (
-                <p className="text-xs text-muted-foreground mt-1" data-testid="plan-from-price">From {formatAmount(fromPrice(plan), currency)}</p>
+                <p className="text-xs text-muted-foreground mt-1" data-testid="plan-from-price">{priceText('from', locale, { amount: formatAmount(fromPrice(plan), currency, locale) })}</p>
               )}
               {plan.savings && (
                 <Badge variant="success" className="mt-2" data-testid="plan-savings">
-                  Save {String(plan.savings.percent)}%{plan.savings.comparisonLabel ? ` ${plan.savings.comparisonLabel}` : ''}
+                  {planSavingText}
                 </Badge>
               )}
               <div role="radiogroup" aria-label={priceText('durations', locale, { name: plan.name })} data-testid="plan-durations" dir={dirOf(locale)} className="mt-3 space-y-2" onKeyDown={onRadioKey}>
@@ -132,16 +140,16 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
                     >
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="font-medium">{o.durationLabel || o.label}</span>
-                        <span className="font-semibold">{formatAmount(o.price, cur)}</span>
+                        <span className="font-semibold">{formatAmount(o.price, cur, locale)}</span>
                       </span>
                       {perMonth && (
                         <span className="block text-xs text-muted-foreground" data-testid={`duration-per-month-${o.id}`}>
-                          {priceText('perMonth', locale, { amount: formatAmount(o.effectiveMonthly, cur) })}
+                          {priceText('perMonth', locale, { amount: formatAmount(o.effectiveMonthly, cur, locale) })}
                         </span>
                       )}
                       {o.savings && (
                         <span className="block text-xs text-success" data-testid={`duration-saving-${o.id}`}>
-                          {priceText('save', locale, { amount: formatAmount(o.savings.amount, cur) })}{o.savings.comparisonLabel ? ` ${o.savings.comparisonLabel}` : ''}
+                          {savingLine(o.savings.amount, o.savings.comparisonLabel, periodText(o.durationUnit, o.durationValue, locale), cur ?? 'PKR', locale)}
                         </span>
                       )}
                     </button>
@@ -152,11 +160,11 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
           ) : (
             <>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-primary">{formatCurrency(Number(plan.price), plan.currency)}</span>
-                <span className="text-muted-foreground text-sm">/{formatDuration(plan.durationType, plan.durationValue)}</span>
+                <span className="text-3xl font-bold text-primary">{locale === 'en' ? formatCurrency(Number(plan.price), plan.currency) : formatAmount(plan.price, plan.currency, locale)}</span>
+                <span className="text-muted-foreground text-sm">/{legacyDuration}</span>
               </div>
               {Number(plan.joiningFee) > 0 && (
-                <p className="text-xs text-muted-foreground mt-1">+ {formatCurrency(Number(plan.joiningFee), plan.currency)} joining fee</p>
+                <p className="text-xs text-muted-foreground mt-1">{priceText('joiningFeePlus', locale, { amount: locale === 'en' ? formatCurrency(Number(plan.joiningFee), plan.currency) : formatAmount(plan.joiningFee, plan.currency, locale) })}</p>
               )}
             </>
           )}
@@ -178,7 +186,7 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
               <div className="w-4 h-4 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                 <Check className="h-3 w-3 text-primary" />
               </div>
-              Up to {plan.visitLimit} visits
+              {priceText('upToVisits', locale, { n: String(plan.visitLimit) })}
             </li>
           )}
           {plan.freezeLimitDays > 0 && (
@@ -186,7 +194,7 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
               <div className="w-4 h-4 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                 <Check className="h-3 w-3 text-primary" />
               </div>
-              Freeze up to {plan.freezeLimitDays} days
+              {priceText('freezeUpTo', locale, { n: String(plan.freezeLimitDays) })}
             </li>
           )}
         </ul>
@@ -196,13 +204,13 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
         <CardContent className="pt-0" data-testid="plan-family">
           {family.map((o) => (
             <div key={o.id} className="rounded-xl border border-dashed p-3 space-y-1" data-testid={`family-option-${o.id}`}>
-              <p className="text-sm font-semibold">{famText('planTitle')} · {sizeText(o.familyPlan!)}</p>
+              <p className="text-sm font-semibold">{famText('planTitle', locale)} · {sizeText(o.familyPlan!, locale)}</p>
               {(o.familyPlan!.summary ?? []).map((line) => (
                 <p key={line} className="text-xs text-muted-foreground">{line}</p>
               ))}
-              <p className="text-xs text-muted-foreground">{famText('priceRules')}</p>
+              <p className="text-xs text-muted-foreground">{famText('priceRules', locale)}</p>
               <Button size="sm" variant="outline" className="w-full mt-2" onClick={() => onStartFamily?.(plan, o)}>
-                {famText('startFamily')}
+                {famText('startFamily', locale)}
               </Button>
             </div>
           ))}
@@ -215,7 +223,7 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
           variant={highlighted ? 'default' : 'outline'}
                     onClick={() => onSubscribe?.(plan, picked ?? undefined)}
         >
-          {plan.isTrial ? 'Start Free Trial' : 'Subscribe Now'}
+          {priceText(plan.isTrial ? 'startTrial' : 'subscribeNow', locale)}
         </Button>
       </CardFooter>
     </Card>

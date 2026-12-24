@@ -7,7 +7,7 @@ import { SubscribeFlowDialog } from '@/components/features/subscribe-flow-dialog
 import { subscriptionsApi } from '@/lib/api/subscriptions'
 import { discoveryApi } from '@/lib/api/discovery'
 import { QuoteBreakdown } from '@/components/features/quote-breakdown'
-import { readQuote, PRICING_COPY, priceText, dirOf } from '@/lib/pricing'
+import { readQuote, PRICING_COPY, priceText, dirOf, periodText } from '@/lib/pricing'
 import fs from 'fs'
 import path from 'path'
 
@@ -130,17 +130,19 @@ describe('localized copy', () => {
     }
   })
 
-  it('Arabic and Urdu rows use the copy table; the server comparison text stays as sent', () => {
+  it('Arabic and Urdu rows use the copy table; the server English comparison sentence is not shown', () => {
     for (const l of ['ar', 'ur'] as const) {
       const { unmount } = wrap(<PlanCard plan={essential} onSubscribe={() => {}} locale={l} />)
-      expect(screen.getByTestId('duration-per-month-o-q')).toHaveTextContent(priceText('perMonth', l, { amount: 'Rs 2,100' }).replace(/\s+/g, ' ').trim().replace('Rs 2,100', '').trim())
       expect(screen.getByTestId('duration-per-month-o-q').textContent).not.toContain('per month')
       const saving = screen.getByTestId('duration-saving-o-q').textContent ?? ''
-      expect(saving).toContain(PRICING_COPY.save[l].replace('{amount}', '').trim())
-      expect(saving).toContain('3 months at monthly price')
+      expect(saving).toContain(periodText('MONTH', 3, l)!)
+      expect(saving).not.toContain('monthly price')
+      expect(saving).not.toContain('Save')
       expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-label', priceText('durations', l, { name: 'Essential' }))
       unmount()
     }
+    wrap(<PlanCard plan={essential} onSubscribe={() => {}} />)
+    expect(screen.getByTestId('duration-saving-o-q')).toHaveTextContent('Save Rs 1,200 3 months at monthly price')
   })
 
   it('"Default" becomes the localized "Plan price" only when the server label is the generic one', () => {
