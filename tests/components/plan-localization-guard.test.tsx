@@ -1,6 +1,8 @@
 import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, cleanup } from '@testing-library/react'
+import fs from 'fs'
+import path from 'path'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { PlanCard } from '@/components/features/plan-card'
 import { QuoteBreakdown } from '@/components/features/quote-breakdown'
@@ -94,5 +96,13 @@ describe('localization guard', () => {
       'Duration', 'Total', 'Period', 'Plan price', 'Referral offer', 'Joining fee', 'Security deposit', 'That is Rs 2,100 a month.', 'one-time joining fee', 'Essential durations']) {
       expect(html, label).toContain(label)
     }
+  })
+
+  it('the quote breakdown has no raw text prop: a title passed in is never printed', () => {
+    const src = fs.readFileSync(path.join(process.cwd(), 'src/components/features/quote-breakdown.tsx'), 'utf8')
+    expect(src).not.toMatch(/\btitle\b/)
+    const Q = QuoteBreakdown as unknown as React.ComponentType<Record<string, unknown>>
+    const { container } = render(<Q quote={quote} locale="ar" title="Your price" />)
+    expect(container.textContent).not.toContain('Your price')
   })
 })

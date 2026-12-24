@@ -25,12 +25,11 @@ function dayText(date: string, locale: PriceLocale): string {
  * NEW-432: the server's quote, printed. Lines, total, labels and dates are shown exactly as sent; the
  * browser adds nothing up. `taxLine: null` draws no tax row.
  */
-export function QuoteBreakdown({ quote, currency, title, locale = 'en' }: { quote: Quote; currency?: string; title?: string; locale?: PriceLocale }) {
+export function QuoteBreakdown({ quote, currency, locale = 'en' }: { quote: Quote; currency?: string; locale?: PriceLocale }) {
   const cur = quote.currency || currency
   const lines = visibleQuoteLines(quote)
   return (
     <div className="space-y-3" data-testid="quote-breakdown" dir={dirOf(locale)}>
-      {title && <p className="text-sm font-semibold">{title}</p>}
       <div className="bg-muted rounded-xl p-4 space-y-2">
         {quote.durationLabel && (
           <div className="flex justify-between text-sm">
