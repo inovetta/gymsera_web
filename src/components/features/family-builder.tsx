@@ -29,6 +29,8 @@ interface Props {
   capacity: number
   currency?: string
   businessId?: string
+  /** The family's tenant id from a server row (optional: the server finds the gym itself). Never a businessId. */
+  organizationId?: string
   /** The server's roster (GET /me/families/:id). It is the only source of who is in which slot. */
   serverMembers?: FamilyMemberRow[]
   /** Called after an invitation is sent or removed so the roster is read again. */
@@ -39,7 +41,7 @@ interface Props {
  * NEW-434: the payer's draft family. Invite by verified email into numbered slots, remove a pending invitation, read
  * the server's quote for the whole roster, then check out. The server decides roster readiness and every amount.
  */
-export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, businessId, serverMembers, onRosterChanged }: Props) {
+export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, businessId, organizationId, serverMembers, onRosterChanged }: Props) {
   const [blocked, setBlocked] = useState<NotReadySlot[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [genderIssue, setGenderIssue] = useState<GenderIssueCode | null>(null)
@@ -52,7 +54,7 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
 
   const quoteQuery = useQuery({
     queryKey: ['family-quote', familyId, pricingOptionId],
-    queryFn: () => familiesApi.quote({ familyId, pricingOptionId }),
+    queryFn: () => familiesApi.quote({ familyId, pricingOptionId }, organizationId),
     enabled: wantQuote && !done,
     gcTime: 0, staleTime: 0, retry: false, refetchOnWindowFocus: false,
   })
@@ -65,7 +67,7 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
     mutationFn: async () => {
       if (!quote?.quoteId) throw new Error('no quote')
       if (!attempt.current || attempt.current.quoteId !== quote.quoteId) attempt.current = { quoteId: quote.quoteId, key: newKey() }
-      return familiesApi.checkout({ familyId, quoteId: quote.quoteId, idempotencyKey: attempt.current.key })
+      return familiesApi.checkout({ familyId, quoteId: quote.quoteId, idempotencyKey: attempt.current.key }, organizationId)
     },
     onSuccess: (res) => { setDone(res ?? {}); setError(null); setGenderIssue(null); setPriceChanged(false) },
     onError: (err) => {
@@ -117,6 +119,7 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
             key={n}
             slotNumber={n}
             familyId={familyId}
+            organizationId={organizationId}
             invited={bySlot.get(n)}
             blockedState={blockedBySlot.get(n)}
             onInvited={update}
@@ -166,9 +169,10 @@ export function FamilyBuilder({ familyId, pricingOptionId, capacity, currency, b
 
 interface SlotInfo { invitationId?: string; state?: string; label?: string; expiresAt?: string }
 
-function SlotRow({ slotNumber, familyId, invited, blockedState, onInvited, onRemoved }: {
+function SlotRow({ slotNumber, familyId, organizationId, invited, blockedState, onInvited, onRemoved }: {
   slotNumber: number
   familyId: string
+  organizationId?: string
   invited?: SlotInfo
   blockedState?: string
   onInvited: () => void
@@ -179,7 +183,7 @@ function SlotRow({ slotNumber, familyId, invited, blockedState, onInvited, onRem
   const [error, setError] = useState<string | null>(null)
 
   const invite = useMutation({
-    mutationFn: () => familiesApi.invite(familyId, { slotNumber, email: email.trim(), relationship }),
+    mutationFn: () => familiesApi.invite(familyId, { slotNumber, email: email.trim(), relationship }, organizationId),
     onSuccess: () => {
       setError(null); setEmail('')
       onInvited()
@@ -187,7 +191,7 @@ function SlotRow({ slotNumber, familyId, invited, blockedState, onInvited, onRem
     onError: (err) => setError(resolveApiError(err).message),
   })
   const remove = useMutation({
-    mutationFn: () => familiesApi.removeInvitation(familyId, invited!.invitationId!),
+    mutationFn: () => familiesApi.removeInvitation(familyId, invited!.invitationId!, organizationId),
     onSuccess: () => { setError(null); onRemoved() },
     onError: (err) => setError(resolveApiError(err).message),
   })

@@ -83,7 +83,7 @@ describe('family plan on the plan card', () => {
 })
 
 describe('invite, remove, quote, checkout', () => {
-  const builder = () => wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} currency="PKR" />)
+  const builder = () => wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} currency="PKR" organizationId="org-1" />)
 
   it('has numbered slots: you in 1, invitations for 2..capacity', () => {
     builder()
@@ -95,12 +95,12 @@ describe('invite, remove, quote, checkout', () => {
 
   it('invites by verified email only, with the slot and relationship, and asks for the roster again', async () => {
     const changed = vi.fn()
-    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} currency="PKR" serverMembers={[]} onRosterChanged={changed} />)
+    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} currency="PKR" organizationId="org-1" serverMembers={[]} onRosterChanged={changed} />)
     const slot = screen.getByTestId('family-slot-2')
     expect(slot.querySelector('input[type="tel"]')).toBeNull()
     fireEvent.change(slot.querySelector('input')!, { target: { value: ' sam@example.com ' } })
     fireEvent.click(slot.querySelector('button[type="submit"]')!)
-    await waitFor(() => expect(invite).toHaveBeenCalledWith('fam-1', { slotNumber: 2, email: 'sam@example.com', relationship: 'SPOUSE' }))
+    await waitFor(() => expect(invite).toHaveBeenCalledWith('fam-1', { slotNumber: 2, email: 'sam@example.com', relationship: 'SPOUSE' }, 'org-1'))
     expect(Object.keys(invite.mock.calls[0][1] as object).sort()).toEqual(['email', 'relationship', 'slotNumber'])
     await waitFor(() => expect(changed).toHaveBeenCalled())
     // the address is not kept or shown after sending, and nothing is saved in the browser
@@ -110,9 +110,9 @@ describe('invite, remove, quote, checkout', () => {
 
   it('a pending invitation from the server roster can be removed', async () => {
     const changed = vi.fn()
-    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} serverMembers={[{ familyMemberId: 'm2', slotNumber: 2, state: 'INVITED', invitationId: 'i-1', emailMasked: 's***@example.com' }]} onRosterChanged={changed} />)
+    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} organizationId="org-1" serverMembers={[{ familyMemberId: 'm2', slotNumber: 2, state: 'INVITED', invitationId: 'i-1', emailMasked: 's***@example.com' }]} onRosterChanged={changed} />)
     fireEvent.click(screen.getByRole('button', { name: 'Remove invitation' }))
-    await waitFor(() => expect(remove).toHaveBeenCalledWith('fam-1', 'i-1'))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('fam-1', 'i-1', 'org-1'))
     await waitFor(() => expect(changed).toHaveBeenCalled())
   })
 
@@ -138,7 +138,7 @@ describe('invite, remove, quote, checkout', () => {
     builder()
     fireEvent.click(screen.getByTestId('family-get-quote'))
     await screen.findByTestId('quote-total')
-    expect(quote).toHaveBeenCalledWith({ familyId: 'fam-1', pricingOptionId: 'opt-f' })
+    expect(quote).toHaveBeenCalledWith({ familyId: 'fam-1', pricingOptionId: 'opt-f' }, 'org-1')
     expect(screen.getAllByTestId('quote-line-MEMBERSHIP')).toHaveLength(2)
     expect(screen.queryByTestId('quote-line-TAX')).toBeNull()
     expect(screen.getByTestId('quote-total').textContent).toContain('5,000')
@@ -196,18 +196,18 @@ describe('server roster, payment and quote names', () => {
       { familyMemberId: 'fm3', slotNumber: 3, state: 'ACCEPTED', displayName: 'Sam Q.', relationship: 'CHILD' },
     ]
     const changed = vi.fn()
-    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} serverMembers={members as any} onRosterChanged={changed} />)
+    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} organizationId="org-1" serverMembers={members as any} onRosterChanged={changed} />)
     expect(screen.getByTestId('family-slot-2-state').textContent).toContain('s***@e***.com')
     expect(screen.getByTestId('family-slot-3-state').textContent).toContain('Accepted')
     // an accepted member has no remove button; a pending invitation has one
     expect(screen.getByTestId('family-slot-3').querySelector('button')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Remove invitation' }))
-    await waitFor(() => expect(remove).toHaveBeenCalledWith('fam-1', 'srv-inv'))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('fam-1', 'srv-inv', 'org-1'))
     await waitFor(() => expect(changed).toHaveBeenCalled())
   })
 
   it('shows memberName and slot on the quote lines', async () => {
-    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} />)
+    wrap(<FamilyBuilder familyId="fam-1" pricingOptionId="opt-f" capacity={3} businessId="gym-1" />)
     fireEvent.click(screen.getByTestId('family-get-quote'))
     await screen.findByTestId('quote-total')
     const names = screen.getAllByTestId('quote-line-member').map((n) => n.textContent)
@@ -278,13 +278,21 @@ describe('server roster, payment and quote names', () => {
 describe('invitee', () => {
   const inv = { id: 'inv-1', state: 'INVITED', expiresAt: '2099-01-08T00:00:00Z', payerName: 'Sara K.', planName: 'Gold', branchName: 'Main' }
 
+  it('sends the organizationId of the invitation row with accept and decline, never its businessId', async () => {
+    const accept = vi.spyOn(familiesApi, 'accept').mockResolvedValue({ familyId: 'fam-9', state: 'ACCEPTED' })
+    wrap(<FamilyInvitationCard invitation={{ ...inv, organizationId: 'org-7', businessId: 'biz-7', branchId: 'br-7' }} />)
+    fireEvent.click(screen.getByRole('button', { name: /accept/i }))
+    await waitFor(() => expect(accept).toHaveBeenCalledWith('inv-1', 'org-7'))
+  })
+
   it('shows only the payer name, plan and branch, and accepts', async () => {
     const accept = vi.spyOn(familiesApi, 'accept').mockResolvedValue({ familyId: 'fam-9', state: 'ACCEPTED' })
     wrap(<FamilyInvitationCard invitation={inv} />)
     expect(screen.getByTestId('family-invitation-inv-1').textContent).toContain('Sara K.')
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }))
     await screen.findByTestId('family-invitation-outcome')
-    expect(accept).toHaveBeenCalledWith('inv-1')
+    // A row without organizationId sends no header: the server finds the gym itself.
+    expect(accept).toHaveBeenCalledWith('inv-1', undefined)
     expect(screen.getByRole('link', { name: 'My family' }).getAttribute('href')).toBe('/traveler/families/fam-9')
   })
 
@@ -293,15 +301,15 @@ describe('invitee', () => {
     wrap(<FamilyInvitationCard invitation={inv} />)
     fireEvent.click(screen.getByRole('button', { name: 'Decline' }))
     await screen.findByTestId('family-invitation-outcome')
-    expect(decline).toHaveBeenCalledWith('inv-1')
+    expect(decline).toHaveBeenCalledWith('inv-1', undefined)
   })
 
   it('the deep link page finds its invitation, and says "no longer available" for any other id', async () => {
-    vi.spyOn(familiesApi, 'listInvitations').mockResolvedValue([inv])
+    vi.spyOn(familiesApi, 'listInvitationsPage').mockResolvedValue({ invitations: [inv] } as any)
     const { unmount } = wrap(<FamilyInvitationPage />)
     await screen.findByTestId('family-invitation-inv-1')
     unmount()
-    vi.spyOn(familiesApi, 'listInvitations').mockResolvedValue([{ ...inv, id: 'other' }])
+    vi.spyOn(familiesApi, 'listInvitationsPage').mockResolvedValue({ invitations: [{ ...inv, id: 'other' }] } as any)
     wrap(<FamilyInvitationPage />)
     expect(await screen.findByText(FAMILY_COPY.invitationGone.en)).toBeTruthy()
   })
@@ -326,20 +334,20 @@ describe('My family (every route is live)', () => {
     const getQr = vi.spyOn(familiesApi, 'getQr').mockResolvedValue({ memberId: 'fm1', qrToken: 'tok-1' })
     const cancel = vi.spyOn(familiesApi, 'cancel').mockResolvedValue({ state: 'CANCELLED' })
     const changed = vi.fn()
-    wrap(<FamilyView familyId="fam-1" detail={detail() as any} onChanged={changed} />)
+    wrap(<FamilyView familyId="fam-1" detail={detail() as any} organizationId="org-1" onChanged={changed} />)
     expect(screen.getByTestId('family-member-fm2').querySelector('button')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
-    await waitFor(() => expect(getQr).toHaveBeenCalledWith('fam-1', 'fm1'))
+    await waitFor(() => expect(getQr).toHaveBeenCalledWith('fam-1', 'fm1', 'org-1'))
     fireEvent.click(screen.getByTestId('family-cancel-open'))
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'moving away now' } })
     fireEvent.click(screen.getByRole('button', { name: 'Cancel the family' }))
-    await waitFor(() => expect(cancel).toHaveBeenCalledWith('fam-1', 'moving away now'))
+    await waitFor(() => expect(cancel).toHaveBeenCalledWith('fam-1', 'moving away now', 'org-1'))
     await waitFor(() => expect(changed).toHaveBeenCalled())
   })
 
   it('shows the QR from the member route, has no regenerate button, and keeps refreshing it', async () => {
     const getQr = vi.spyOn(familiesApi, 'getQr').mockResolvedValue({ memberId: 'fm1', qrToken: 'tok-1' })
-    wrap(<FamilyView familyId="fam-1" detail={detail() as any} onChanged={vi.fn()} />)
+    wrap(<FamilyView familyId="fam-1" detail={detail() as any} organizationId="org-1" onChanged={vi.fn()} />)
     expect(screen.queryByRole('button', { name: /new qr code/i })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
     await waitFor(() => expect(getQr).toHaveBeenCalledTimes(1))
@@ -352,7 +360,7 @@ describe('My family (every route is live)', () => {
     expect(qrRefreshMs(60)).toBe(51000)
     expect(qrRefreshMs(5)).toBe(10000)
     expect(qrRefreshMs(undefined)).toBe(50000)
-    wrap(<FamilyView familyId="fam-1" detail={detail() as any} onChanged={vi.fn()} />)
+    wrap(<FamilyView familyId="fam-1" detail={detail() as any} organizationId="org-1" onChanged={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
     await waitFor(() => expect(screen.getByTestId('family-member-fm1').querySelector('svg')).not.toBeNull())
   })
@@ -364,21 +372,21 @@ describe('My family (every route is live)', () => {
 
   it('a QR refusal from the server is shown as its plain message', async () => {
     vi.spyOn(familiesApi, 'getQr').mockRejectedValue({ response: { status: 409, data: { error: { code: 'qr_member_inactive' } } } })
-    wrap(<FamilyView familyId="fam-1" detail={detail() as any} onChanged={vi.fn()} />)
+    wrap(<FamilyView familyId="fam-1" detail={detail() as any} organizationId="org-1" onChanged={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
     expect((await screen.findByRole('alert')).textContent).toBe(ERROR_COPY_FALLBACK.qr_member_inactive.en)
   })
 
   const openCancel = () => {
-    wrap(<FamilyView familyId="fam-1" detail={detail() as any} onChanged={vi.fn()} />)
+    wrap(<FamilyView familyId="fam-1" detail={detail() as any} organizationId="org-1" onChanged={vi.fn()} />)
     fireEvent.click(screen.getByTestId('family-cancel-open'))
   }
 
   it('POST /me/families/:id/cancel sends {reason} and reads {familyId,state}', async () => {
     const apiClient = (await import('@/lib/api/client')).default
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: { data: { familyId: 'fam-1', state: 'CANCELLED' } } } as any)
-    const r = await familiesApi.cancel('fam-1', 'moving away now')
-    expect(post).toHaveBeenCalledWith('/me/families/fam-1/cancel', { reason: 'moving away now' })
+    const r = await familiesApi.cancel('fam-1', 'moving away now', 'org-1')
+    expect(post).toHaveBeenCalledWith('/me/families/fam-1/cancel', { reason: 'moving away now' }, { headers: { 'X-Organization-Id': 'org-1' } })
     expect(r).toEqual({ familyId: 'fam-1', state: 'CANCELLED' })
   })
 
@@ -399,13 +407,13 @@ describe('My family (every route is live)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(ERROR_COPY_FALLBACK.member_cancel_not_allowed.en)
   })
 
-  it('GET /me/families sends paging and reads rows with plan, branch, payer name, role and pagination', async () => {
+  it('GET /me/families sends the cursor (never page or offset) and reads rows with plan, branch, payer name, role and pagination', async () => {
     const apiClient = (await import('@/lib/api/client')).default
     const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { data: { families: [{ familyId: 'fam-9', state: 'ACTIVE', isDraft: false, branchId: 'br', businessId: 'biz', familyPlanId: 'fp', membershipPlanId: 'mp', pricingOptionId: 'opt-f', memberCount: 3, createdAt: 'x', allowedActions: {}, planName: 'Gold', branchName: 'Main', primaryName: 'Ali K.', role: 'MEMBER' }] }, pagination: { total: 11, page: 2, limit: 10, totalPages: 2 } } } as any)
-    const r = await familiesApi.listFamilies({ page: 2, limit: 10 })
-    expect(get).toHaveBeenCalledWith('/me/families', { params: { page: 2, limit: 10 } })
+    const r = await familiesApi.listFamilies({ cursor: 'c1', limit: 10 })
+    expect(get).toHaveBeenCalledWith('/me/families', { params: { limit: 10, cursor: 'c1' } })
     expect(r.families[0]).toMatchObject({ id: 'fam-9', planName: 'Gold', branchName: 'Main', primaryName: 'Ali K.', role: 'MEMBER', pricingOptionId: 'opt-f' })
-    expect(r.pagination?.totalPages).toBe(2)
+    expect(r.total).toBe(11)
   })
 
   it('GET /me/families/:id reads family, members and the family allowedActions', async () => {
@@ -422,7 +430,7 @@ describe('My family (every route is live)', () => {
     { id: 'fam-2', familyId: 'fam-2', state: 'ACTIVE', isDraft: false, memberCount: 3, planName: 'Silver', branchName: 'City', primaryName: 'Ali K.', role: 'MEMBER' },
   ]
   it('the list shows plan and branch, state, role and links to the detail page', async () => {
-    vi.spyOn(familiesApi, 'listFamilies').mockResolvedValue({ families: rows, pagination: { total: 2, page: 1, limit: 10, totalPages: 1 } } as any)
+    vi.spyOn(familiesApi, 'listFamilies').mockResolvedValue({ families: rows, hasMore: false, nextCursor: null, total: 2 } as any)
     wrap(<FamiliesPage />)
     const draft = await screen.findByTestId('family-fam-1')
     expect(draft.textContent).toContain('Gold · Main')
@@ -434,22 +442,24 @@ describe('My family (every route is live)', () => {
     expect(member.textContent).toContain('Payer: Ali K.')
     expect(screen.getByTestId('family-fam-2-state').textContent).toBe('ACTIVE')
     expect(member.querySelector('a')!.getAttribute('href')).toBe('/traveler/families/fam-2')
-    expect(screen.queryByTestId('families-paging')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
   })
 
-  it('pages through the list with the server pagination', async () => {
+  it('shows more with the server cursor and appends the rows', async () => {
     const list = vi.spyOn(familiesApi, 'listFamilies').mockImplementation(async (p: any) =>
-      ({ families: [rows[p?.page === 2 ? 1 : 0]], pagination: { total: 11, page: p?.page ?? 1, limit: 10, totalPages: 2 } }) as any)
+      (p?.cursor ? { families: [rows[1]], hasMore: false, nextCursor: null } : { families: [rows[0]], hasMore: true, nextCursor: 'c1' }) as any)
     wrap(<FamiliesPage />)
     await screen.findByTestId('family-fam-1')
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(list).toHaveBeenCalledWith({ cursor: undefined, limit: 10 })
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
     await screen.findByTestId('family-fam-2')
-    expect(list).toHaveBeenLastCalledWith({ page: 2, limit: 10 })
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+    expect(list).toHaveBeenLastCalledWith({ cursor: 'c1', limit: 10 })
+    expect(screen.getByTestId('family-fam-1')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
   })
 
   describe('member view and the caller\'s own QR', () => {
-    const memberRow = (over: any = {}) => ({ ...rows[1], myFamilyMemberId: 'fm-me', allowedActions: { qr: { allowed: true, reasonCode: null } }, ...over })
+    const memberRow = (over: any = {}) => ({ ...rows[1], organizationId: 'org-9', businessId: 'biz', myFamilyMemberId: 'fm-me', allowedActions: { qr: { allowed: true, reasonCode: null } }, ...over })
 
     it('qr allowed: opens GET .../members/:myFamilyMemberId/qr and shows the code', async () => {
       const getQr = vi.spyOn(familiesApi, 'getQr').mockResolvedValue({ qrCode: 'code-m', expiresIn: 60 })
@@ -457,7 +467,7 @@ describe('My family (every route is live)', () => {
       wrap(<FamilyMemberView familyId="fam-2" row={memberRow()} />)
       expect(screen.queryByTestId('member-qr-unavailable')).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Show QR' }))
-      await waitFor(() => expect(getQr).toHaveBeenCalledWith('fam-2', 'fm-me'))
+      await waitFor(() => expect(getQr).toHaveBeenCalledWith('fam-2', 'fm-me', 'org-9'))
       await waitFor(() => expect(screen.getByTestId('family-member-view').querySelector('svg')).not.toBeNull())
     })
 

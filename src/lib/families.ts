@@ -30,12 +30,18 @@ export type SlotState = 'INVITED' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'DESK_
 export interface FamilyDraft {
   familyId: string
   state: string
+  businessId?: string
+  branchId?: string
   primaryMember?: { familyMemberId: string; slotNumber: number; state: string }
 }
 
-export interface FamilyInvitationSent { invitationId: string; state: string; expiresAt: string }
+export interface FamilyInvitationSent { invitationId: string; familyId?: string; state: string; expiresAt: string; businessId?: string | null; branchId?: string }
 
-export interface InboxInvitation { id: string; state: string; expiresAt: string; payerName?: string; planName?: string; branchName?: string }
+/** GET /me/family-invitations rows (server d0f05c46): id, familyId, state, expiresAt, createdAt, payerName, planName, branchName, organizationId, businessId, branchId. */
+export interface InboxInvitation { id: string; familyId?: string; state: string; expiresAt: string; createdAt?: string; payerName?: string; planName?: string; branchName?: string; organizationId?: string; businessId?: string; branchId?: string }
+
+/** Set on both list responses (server 338c6111): partial is true when some gyms or rows could not be loaded. */
+export interface ListMeta { /** Another page exists after this one. Paging uses this and nextCursor, never `partial`. */ hasMore?: boolean; /** Opaque keyset cursor for the next page (server 05dd75c3); absent on an older server. */ nextCursor?: string | null; /** True: `total` is only a lower bound. */ totalCapped?: boolean; total?: number; /** True only when a gym was skipped. */ partial?: boolean; skippedInactiveTenantCount?: number; skippedUnprovisionedTenantCount?: number }
 
 export interface ActionFlag { allowed: boolean; reasonCode?: string | null }
 
@@ -51,6 +57,8 @@ export interface FamilyMemberRow {
   state: SlotState
   status?: string
   branchId?: string
+  /** A non-payer's own row carries the gym branch name (server 2c3bef9f). */
+  branchName?: string
   slotNumber?: number
   allowedActions?: Partial<Record<'qr' | 'remove' | 'invite', ActionFlag>>
 }
@@ -69,6 +77,8 @@ export interface FamilyView {
   myFamilyMemberId?: string | null
   branchId?: string
   businessId?: string
+  /** The tenant (gym database) id. The only value that may go in X-Organization-Id. */
+  organizationId?: string
   familyPlanId?: string
   membershipPlanId?: string
   pricingOptionId?: string
@@ -171,6 +181,14 @@ export const FAMILY_COPY = {
   payerIs: { en: 'Payer', ur: 'ادائیگی کنندہ', ar: 'الدافع' },
   prevPage: { en: 'Previous', ur: 'پچھلا', ar: 'السابق' },
   nextPage: { en: 'Next', ur: 'اگلا', ar: 'التالي' },
+  // Server 338c6111. Machine-drafted ur/ar: native review needed.
+  // Server 05dd75c3. Machine-drafted ur/ar: native review needed.
+  listReloaded: { en: 'Your list changed, so it was reloaded from the start.', ur: 'آپ کی فہرست تبدیل ہو گئی، اس لیے اسے شروع سے دوبارہ لوڈ کیا گیا۔', ar: 'تغيّرت قائمتك، لذلك أُعيد تحميلها من البداية.' },
+  showMore: { en: 'Show more', ur: 'مزید دکھائیں', ar: 'عرض المزيد' },
+  listCountOf: { en: 'Showing {shown} of {total}', ur: '{total} میں سے {shown} دکھائے جا رہے ہیں', ar: 'عرض {shown} من {total}' },
+  listCountShown: { en: 'Showing {shown}', ur: '{shown} دکھائے جا رہے ہیں', ar: 'عرض {shown}' },
+  familyLeft: { en: 'You are no longer part of this family plan.', ur: 'اب آپ اس فیملی پلان کا حصہ نہیں ہیں۔', ar: 'لم تعد جزءاً من خطة العائلة هذه.' },
+  listPartial: { en: 'Some gyms could not be loaded, so this list may be incomplete. Try again in a moment.', ur: 'کچھ جمز لوڈ نہیں ہو سکے، اس لیے یہ فہرست نامکمل ہو سکتی ہے۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔', ar: 'تعذّر تحميل بعض النوادي، لذا قد تكون هذه القائمة غير مكتملة. حاول مجدداً بعد قليل.' },
   memberViewHint: { en: 'You are a member of this family plan.', ur: 'آپ اس فیملی پلان کے رکن ہیں۔', ar: 'أنت عضو في خطة العائلة هذه.' },
   memberQrUnavailable: { en: 'Your QR code is not available here yet.', ur: 'آپ کا کیو آر کوڈ ابھی یہاں دستیاب نہیں ہے۔', ar: 'رمز QR الخاص بك غير متاح هنا بعد.' },
   qrReason_member_not_active: { en: 'Your QR code works once your own membership is active.', ur: 'آپ کا کیو آر کوڈ آپ کی اپنی رکنیت فعال ہونے پر کام کرتا ہے۔', ar: 'يعمل رمز QR الخاص بك عندما تصبح عضويتك نشطة.' },
@@ -205,4 +223,23 @@ export function slotStateText(state: string, locale: Locale = 'en'): string {
   if (state === 'DECLINED') return famText('slotDeclined', locale)
   if (state === 'EXPIRED') return famText('slotExpired', locale)
   return famText('slotOther', locale)
+}
+
+/**
+ * Page address of one family. The server's rows and deep links carry `businessId` and `branchId`; they are added when present
+ * and left out when not (the page and the server work without them). organizationId is never put in an address.
+ */
+export function familyHref(ref: { id?: string; familyId?: string; businessId?: string | null; branchId?: string | null }): string {
+  const id = ref.id ?? ref.familyId ?? ''
+  const q = new URLSearchParams()
+  if (ref.businessId) q.set('businessId', ref.businessId)
+  if (ref.branchId) q.set('branchId', ref.branchId)
+  const qs = q.toString()
+  return `/traveler/families/${id}${qs ? `?${qs}` : ''}`
+}
+
+/** The list count line: an exact total only when the server says it is exact (totalCapped is false); otherwise just what is shown. */
+export function listCountText(shown: number, total: number | undefined, totalCapped: boolean | undefined, locale: Locale = 'en'): string {
+  const exact = typeof total === 'number' && totalCapped !== true && total >= shown
+  return FAMILY_COPY[exact ? 'listCountOf' : 'listCountShown'][locale].replace('{shown}', String(shown)).replace('{total}', String(total ?? ''))
 }

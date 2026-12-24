@@ -37,7 +37,7 @@ function NewFamily() {
   const create = useMutation({
     mutationFn: () => familiesApi.createDraft({ familyPlanId: fp!.id, branchId }),
     onSuccess: (d) =>
-      router.replace(`/traveler/families/${d.familyId}?businessId=${businessId}&branchId=${branchId}&planId=${planId}&optionId=${optionId}`),
+      router.replace(`/traveler/families/${d.familyId}?businessId=${d.businessId || businessId}&branchId=${d.branchId || branchId}&planId=${planId}&optionId=${optionId}`),
   })
 
   if (business.isLoading) return <div className="p-6 max-w-xl mx-auto"><Skeleton className="h-40 rounded-xl" /></div>
