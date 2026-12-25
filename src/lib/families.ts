@@ -1,4 +1,4 @@
-import { Quote, readQuote, QuoteLine } from '@/lib/pricing'
+import { Quote, readQuote, QuoteLine, priceText } from '@/lib/pricing'
 import { FamilyPlanInfo, MembershipPlan, PricingOption } from '@/types'
 
 /**
@@ -17,10 +17,10 @@ export function familyOptions(plan: MembershipPlan): PricingOption[] {
 }
 
 /** "up to 4 members", or "2 to 4 members" when the plan has a smaller minimum. Sizes are the server's. */
-export function sizeText(fp: FamilyPlanInfo): string {
+export function sizeText(fp: FamilyPlanInfo, locale: Locale = 'en'): string {
   const max = fp.maxMembers ?? fp.capacity
   const min = fp.minMembers ?? max
-  return min < max ? `${min} to ${max} members` : `${max} members`
+  return min < max ? priceText('sizeRange', locale, { min: String(min), max: String(max) }) : priceText('sizeOne', locale, { max: String(max) })
 }
 
 // ── Slots, invitations and families ──

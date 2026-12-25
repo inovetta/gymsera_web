@@ -1,24 +1,39 @@
 'use client'
 
 import { Calendar, Info } from 'lucide-react'
-import { Quote, formatAmount, visibleQuoteLines } from '@/lib/pricing'
+import { Quote, formatAmount, visibleQuoteLines, priceText, dirOf, PriceLocale } from '@/lib/pricing'
 import { formatCalendarDate } from '@/lib/utils'
-import { isReferralLine, REFERRAL_COPY } from '@/lib/referral'
+import { isReferralLine } from '@/lib/referral'
+
+/** Server description of a line, except that the migration's generic English labels are written in the locale. */
+function lineLabel(line: { type: string; description: string; memberName?: string | null }, locale: PriceLocale): string {
+  const d = (line.description || '').trim().toLowerCase()
+  if (line.type === 'MEMBERSHIP' && !line.memberName && (!d || d === 'default')) return priceText('planPrice', locale)
+  if (locale !== 'en' && line.type === 'JOINING_FEE' && d === 'joining fee') return priceText('lineJoiningFee', locale)
+  if (locale !== 'en' && line.type === 'SECURITY_DEPOSIT' && d === 'security deposit') return priceText('lineSecurityDeposit', locale)
+  return line.description
+}
+
+/** A calendar day (YYYY-MM-DD) written for the locale. English keeps the site's existing format. */
+function dayText(date: string, locale: PriceLocale): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+  if (locale === 'en' || !m) return formatCalendarDate(date)
+  return new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK' : 'ar', { dateStyle: 'medium' }).format(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+}
 
 /**
  * NEW-432: the server's quote, printed. Lines, total, labels and dates are shown exactly as sent; the
  * browser adds nothing up. `taxLine: null` draws no tax row.
  */
-export function QuoteBreakdown({ quote, currency, title }: { quote: Quote; currency?: string; title?: string }) {
+export function QuoteBreakdown({ quote, currency, locale = 'en' }: { quote: Quote; currency?: string; locale?: PriceLocale }) {
   const cur = quote.currency || currency
   const lines = visibleQuoteLines(quote)
   return (
-    <div className="space-y-3" data-testid="quote-breakdown">
-      {title && <p className="text-sm font-semibold">{title}</p>}
+    <div className="space-y-3" data-testid="quote-breakdown" dir={dirOf(locale)}>
       <div className="bg-muted rounded-xl p-4 space-y-2">
         {quote.durationLabel && (
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Duration</span>
+            <span className="text-muted-foreground">{priceText('quoteDuration', locale)}</span>
             <span className="font-medium" data-testid="quote-duration">{quote.durationLabel}</span>
           </div>
         )}
@@ -27,10 +42,10 @@ export function QuoteBreakdown({ quote, currency, title }: { quote: Quote; curre
             // NEW-435: the server's own discount line and its sentence (who referred you); only the label is ours.
             <div key={`${line.type}-${i}`} className="flex justify-between gap-3 text-sm" data-testid="quote-referral-offer">
               <span className="text-muted-foreground">
-                <span className="font-medium text-foreground">{REFERRAL_COPY.offerLabel}</span>
+                <span className="font-medium text-foreground">{priceText('referralOffer', locale)}</span>
                 <span className="block text-xs">{line.description}</span>
               </span>
-              <span className="font-medium shrink-0">{formatAmount(line.amount, cur)}</span>
+              <span className="font-medium shrink-0">{formatAmount(line.amount, cur, locale)}</span>
             </div>
           ) : (
           <div key={`${line.type}-${i}`} className="flex justify-between gap-3 text-sm" data-testid={`quote-line-${line.type}`}>
@@ -40,27 +55,27 @@ export function QuoteBreakdown({ quote, currency, title }: { quote: Quote; curre
                   {typeof line.slotNumber === 'number' ? `${line.slotNumber}. ` : ''}{line.memberName}
                 </span>
               )}
-              {line.description}
+              {lineLabel(line, locale)}
             </span>
-            <span className="font-medium shrink-0">{formatAmount(line.amount, cur)}</span>
+            <span className="font-medium shrink-0">{formatAmount(line.amount, cur, locale)}</span>
           </div>
           )
         )}
         <div className="flex justify-between border-t pt-2 text-sm font-bold">
-          <span>Total</span>
-          <span data-testid="quote-total">{formatAmount(quote.total, cur)}</span>
+          <span>{priceText('quoteTotal', locale)}</span>
+          <span data-testid="quote-total">{formatAmount(quote.total, cur, locale)}</span>
         </div>
         {quote.effectiveMonthly !== null && quote.effectiveMonthly !== undefined && quote.effectiveMonthly !== '' && (
           <p className="text-xs text-muted-foreground" data-testid="quote-effective-monthly">
-            That is {formatAmount(quote.effectiveMonthly, cur)} a month.
+            {priceText('quoteThatIs', locale, { amount: formatAmount(quote.effectiveMonthly, cur, locale) })}
           </p>
         )}
         {quote.period && (
           <div className="flex justify-between text-sm" data-testid="quote-period">
-            <span className="text-muted-foreground">Period</span>
+            <span className="text-muted-foreground">{priceText('quotePeriod', locale)}</span>
             <span className="font-medium flex items-center gap-1">
               <Calendar className="h-3.5 w-3.5" />
-              {formatCalendarDate(quote.period.startDate)} – {formatCalendarDate(quote.period.endDate)}
+              {dayText(quote.period.startDate, locale)} – {dayText(quote.period.endDate, locale)}
             </span>
           </div>
         )}
@@ -68,7 +83,7 @@ export function QuoteBreakdown({ quote, currency, title }: { quote: Quote; curre
       {quote.joiningFeeIncluded && (
         <p className="flex items-start gap-2 text-xs text-muted-foreground" data-testid="quote-joining-fee-note">
           <Info className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-          This includes the one-time joining fee. You are not charged it again when you renew.
+          {priceText('quoteJoiningNote', locale)}
         </p>
       )}
     </div>

@@ -9,12 +9,14 @@ import type { QuoteReferral } from '@/lib/referral'
 
 export type MoneyValue = string | number | null | undefined
 
+const NUMBER_LOCALE = { en: 'en-PK', ur: 'ur-PK', ar: 'ar' } as const
+
 /** Writes a server amount. Whole amounts have no decimals; anything else keeps the server's two. */
-export function formatAmount(value: MoneyValue, currency = 'PKR'): string {
+export function formatAmount(value: MoneyValue, currency = 'PKR', locale: 'en' | 'ur' | 'ar' = 'en'): string {
   const n = Number(value)
   if (value === null || value === undefined || value === '' || !Number.isFinite(n)) return ''
   const whole = Number.isInteger(n)
-  return new Intl.NumberFormat('en-PK', {
+  return new Intl.NumberFormat(NUMBER_LOCALE[locale] ?? 'en-PK', {
     style: 'currency',
     currency,
     minimumFractionDigits: whole ? 0 : 2,
@@ -147,8 +149,101 @@ export function defaultOption(options: PricingOption[]): PricingOption | null {
 }
 
 /** NEW-432: the badge for a plan that is not for everyone. Null for EVERYONE and for an older API without `audience`. */
-export function audienceLabel(audience: PlanAudience | string | null | undefined): string | null {
-  if (audience === 'WOMEN') return 'Women only'
-  if (audience === 'MEN') return 'Men only'
+export function audienceLabel(audience: PlanAudience | string | null | undefined, locale: PriceLocale = 'en'): string | null {
+  if (audience === 'WOMEN') return priceText('audWomen', locale)
+  if (audience === 'MEN') return priceText('audMen', locale)
   return null
+}
+
+/**
+ * Copy the browser itself writes around the server's prices. Server text (labels, comparison sentences, descriptions)
+ * is never in here: it is shown as sent. Urdu and Arabic are machine-drafted and need native-speaker review.
+ */
+export type PriceLocale = 'en' | 'ur' | 'ar'
+export const PRICING_COPY = {
+  perMonth: { en: '{amount} per month', ur: '{amount} فی مہینہ', ar: '{amount} شهرياً' },
+  save: { en: 'Save {amount}', ur: '{amount} بچائیں', ar: 'وفّر {amount}' },
+  planPrice: { en: 'Plan price', ur: 'پلان کی قیمت', ar: 'سعر الخطة' },
+  durations: { en: '{name} durations', ur: '{name} کی مدتیں', ar: 'مدد {name}' },
+  trialPlan: { en: 'Trial Plan', ur: 'ٹرائل پلان', ar: 'خطة تجريبية' },
+  aMonth: { en: '{amount} a month', ur: '{amount} فی مہینہ', ar: '{amount} شهرياً' },
+  from: { en: 'From {amount}', ur: '{amount} سے شروع', ar: 'ابتداءً من {amount}' },
+  savePercent: { en: 'Save {percent}%', ur: '{percent}% بچائیں', ar: 'وفّر {percent}%' },
+  savePercentOver: { en: 'Save {percent}% over {period}', ur: '{period} پر {percent}% بچائیں', ar: 'وفّر {percent}% خلال {period}' },
+  saveOver: { en: 'Save {amount} over {period}', ur: '{period} پر {amount} بچائیں', ar: 'وفّر {amount} خلال {period}' },
+  upToVisits: { en: 'Up to {n} visits', ur: 'زیادہ سے زیادہ {n} دورے', ar: 'حتى {n} زيارة' },
+  freezeUpTo: { en: 'Freeze up to {n} days', ur: '{n} دن تک فریز کریں', ar: 'تجميد حتى {n} يومًا' },
+  joiningFeePlus: { en: '+ {amount} joining fee', ur: '+ {amount} جوائننگ فیس', ar: '+ {amount} رسوم الانضمام' },
+  subscribeNow: { en: 'Subscribe Now', ur: 'ابھی سبسکرائب کریں', ar: 'اشترك الآن' },
+  startTrial: { en: 'Start Free Trial', ur: 'مفت ٹرائل شروع کریں', ar: 'ابدأ التجربة المجانية' },
+  featAccess: { en: 'Full gym access', ur: 'جم تک مکمل رسائی', ar: 'دخول كامل إلى النادي' },
+  featLocker: { en: 'Locker room access', ur: 'لاکر روم تک رسائی', ar: 'الدخول إلى غرفة الخزائن' },
+  featParking: { en: 'Free parking', ur: 'مفت پارکنگ', ar: 'موقف سيارات مجاني' },
+  audWomen: { en: 'Women only', ur: 'صرف خواتین', ar: 'للنساء فقط' },
+  audMen: { en: 'Men only', ur: 'صرف مرد', ar: 'للرجال فقط' },
+  sizeRange: { en: '{min} to {max} members', ur: '{min} سے {max} ارکان', ar: 'من {min} إلى {max} أعضاء' },
+  sizeOne: { en: '{max} members', ur: '{max} ارکان', ar: '{max} أعضاء' },
+  quoteDuration: { en: 'Duration', ur: 'مدت', ar: 'المدة' },
+  quoteTotal: { en: 'Total', ur: 'کل رقم', ar: 'الإجمالي' },
+  quoteThatIs: { en: 'That is {amount} a month.', ur: 'یعنی {amount} فی مہینہ۔', ar: 'أي {amount} شهرياً.' },
+  quotePeriod: { en: 'Period', ur: 'عرصہ', ar: 'الفترة' },
+  quoteJoiningNote: {
+    en: 'This includes the one-time joining fee. You are not charged it again when you renew.',
+    ur: 'اس میں ایک بار کی جوائننگ فیس شامل ہے۔ تجدید کے وقت آپ سے دوبارہ نہیں لی جائے گی۔',
+    ar: 'يشمل هذا رسوم الانضمام لمرة واحدة. لن تُحتسب عليك مرة أخرى عند التجديد.',
+  },
+  referralOffer: { en: 'Referral offer', ur: 'ریفرل آفر', ar: 'عرض الإحالة' },
+  lineJoiningFee: { en: 'Joining fee', ur: 'جوائننگ فیس', ar: 'رسوم الانضمام' },
+  lineSecurityDeposit: { en: 'Security deposit', ur: 'سیکیورٹی ڈپازٹ', ar: 'مبلغ التأمين' },
+} as const
+export type PricingKey = keyof typeof PRICING_COPY
+
+export function priceText(key: PricingKey, locale: PriceLocale = 'en', vars: Record<string, string> = {}): string {
+  const entry = PRICING_COPY[key]
+  let out: string = entry[locale] || entry.en
+  for (const [k, v] of Object.entries(vars)) out = out.split(`{${k}}`).join(v)
+  return out
+}
+
+/** The text direction of a copy language. The site has no locale setting yet; callers pass it down. */
+export const dirOf = (locale: PriceLocale = 'en'): 'ltr' | 'rtl' => (locale === 'en' ? 'ltr' : 'rtl')
+
+type PluralForms = Partial<Record<'zero' | 'one' | 'two' | 'few' | 'many' | 'other', string>> & { other: string }
+/** Names of a length of time, by plural category, for a period the browser has to write itself ({n} is the number). */
+const PERIOD_COPY: Record<PriceLocale, Record<'DAY' | 'WEEK' | 'MONTH' | 'YEAR', PluralForms>> = {
+  en: {
+    DAY: { one: '{n} day', other: '{n} days' }, WEEK: { one: '{n} week', other: '{n} weeks' },
+    MONTH: { one: '{n} month', other: '{n} months' }, YEAR: { one: '{n} year', other: '{n} years' },
+  },
+  ur: {
+    DAY: { other: '{n} دن' }, WEEK: { one: '{n} ہفتہ', other: '{n} ہفتے' },
+    MONTH: { other: '{n} ماہ' }, YEAR: { other: '{n} سال' },
+  },
+  ar: {
+    DAY: { one: 'يوم واحد', two: 'يومان', few: '{n} أيام', many: '{n} يومًا', other: '{n} يوم' },
+    WEEK: { one: 'أسبوع واحد', two: 'أسبوعان', few: '{n} أسابيع', many: '{n} أسبوعًا', other: '{n} أسبوع' },
+    MONTH: { one: 'شهر واحد', two: 'شهران', few: '{n} أشهر', many: '{n} شهرًا', other: '{n} شهر' },
+    YEAR: { one: 'سنة واحدة', two: 'سنتان', few: '{n} سنوات', many: '{n} سنة', other: '{n} سنة' },
+  },
+}
+const PERIOD_TAG = { en: 'en', ur: 'ur', ar: 'ar' } as const
+
+/** "3 months" written in the locale from the option's unit and number. Null when the unit is not one we know. */
+export function periodText(unit: string | undefined, value: number | undefined, locale: PriceLocale = 'en'): string | null {
+  const n = Number(value)
+  if (!unit || !Number.isFinite(n)) return null
+  const forms = PERIOD_COPY[locale]?.[unit as 'DAY']
+  if (!forms) return null
+  const form = forms[new Intl.PluralRules(PERIOD_TAG[locale]).select(n) as keyof PluralForms] ?? forms.other
+  return form.replace('{n}', String(n))
+}
+
+/**
+ * The saving line of a duration. English keeps the server's own sentence ("Save Rs 1,200 3 months at monthly price").
+ * Any other language is built from the numbers only, because the server's sentence is English.
+ */
+export function savingLine(amount: MoneyValue, comparisonLabel: string | undefined, period: string | null, currency: string, locale: PriceLocale): string {
+  const money = formatAmount(amount, currency, locale)
+  if (locale === 'en') return `${priceText('save', 'en', { amount: money })}${comparisonLabel ? ` ${comparisonLabel}` : ''}`
+  return period ? priceText('saveOver', locale, { amount: money, period }) : priceText('save', locale, { amount: money })
 }

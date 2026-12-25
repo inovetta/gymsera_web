@@ -16,6 +16,7 @@ import { forgetInvitation, isReferralLine, recalledInvitation, REFERRAL_COPY, RE
 import { meApi } from '@/lib/api/me'
 import { ERROR_COPY_FALLBACK, resolveApiError } from '@/lib/api/error-copy'
 import { MembershipPlan, PricingOption } from '@/types'
+import type { PriceLocale } from '@/lib/pricing'
 import { formatCurrency } from '@/lib/utils'
 import { QuoteBreakdown } from '@/components/features/quote-breakdown'
 import { AccountGenderNotice, genderIssueOf } from '@/components/features/account-gender-notice'
@@ -61,11 +62,13 @@ interface SubscribeFlowDialogProps {
   plan: MembershipPlan | null
   /** The pricing option picked on the plan card; none for a plan without options (bought as before). */
   option?: PricingOption | null
+  /** Language of the copy the browser writes around server prices (default English; the site has no locale setting yet). */
+  locale?: PriceLocale
   branch: { id: string; branchName: string; address?: string | null } | null
   businessId: string
 }
 
-export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, branch, businessId }: SubscribeFlowDialogProps) {
+export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, branch, businessId, locale = 'en' }: SubscribeFlowDialogProps) {
   const router = useRouter()
   const fileInput = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState<Step>('review')
@@ -306,7 +309,7 @@ export function SubscribeFlowDialog({ open, onOpenChange, plan, option = null, b
             ) : quoteQuery.isError ? (
               <ErrorState error={quoteQuery.error} what="the price" onRetry={() => quoteQuery.refetch()} compact />
             ) : quote ? (
-              <QuoteBreakdown quote={quote} currency={plan.currency} />
+              <QuoteBreakdown quote={quote} currency={plan.currency} locale={locale} />
             ) : null}
             <p className="text-xs text-muted-foreground">Next you see the gym&apos;s payment details. Your plan starts when the host confirms your payment.</p>
           </div>
