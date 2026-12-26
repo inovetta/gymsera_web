@@ -2,7 +2,7 @@ name: Web CI
 
 on:
   push:
-    branches: [ main, master, 'phase/**', 'feature/**' ]
+    branches: [ main, master, 'phase/**', 'feature/**', 'feat/**' ]
   pull_request:
     branches: [ main, master ]
 

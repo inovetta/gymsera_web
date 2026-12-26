@@ -29,7 +29,7 @@ const essential = {
   pricingOptions: [
     o({ id: 'o-default', label: 'Default', durationValue: 1, durationLabel: '1 month', price: '2500.00', effectiveMonthly: 2500, savings: null }),
     o({ id: 'o-family', label: 'family', membershipType: 'FAMILY', durationValue: 1, durationLabel: '1 month', price: '2500.00', effectiveMonthly: 2500, savings: null,
-      familyPlan: { id: 'fp', capacity: 5, minMembers: 2, maxMembers: 5, summary: ['5% off for 2–3 members'] } }),
+      familyPlan: { id: 'fp', capacity: 5, minMembers: 2, maxMembers: 5, summary: ['5% off for 2 to 3 members'] } }),
     o({ id: 'o-q', label: 'Quarterly', durationValue: 3, durationLabel: '3 months', price: '6300.00', effectiveMonthly: 2100,
       savings: { amount: 1200, percent: 16, comparisonLabel: '3 months at monthly price' } }),
     o({ id: 'o-a', label: 'Annual', durationValue: 12, durationLabel: '12 months', price: '24000.00', effectiveMonthly: 2000,
@@ -78,6 +78,36 @@ describe('plan card: the duration chooser', () => {
     expect(screen.getByTestId('plan-price')).toHaveTextContent('24,000')
     fireEvent.click(screen.getByRole('button', { name: 'Subscribe Now' }))
     expect(onSubscribe).toHaveBeenCalledWith(essential, essential.pricingOptions[3])
+  })
+
+  it('shows the server discount price and label, and uses its discounted monthly equivalent', () => {
+    const discounted = { ...essential, pricingOptions: essential.pricingOptions.map((option: any) => option.id === 'o-q'
+      ? { ...option, discount: { type: 'PERCENT', value: 16, label: '16% off', amount: 1008, priceBefore: 6300, priceAfter: 5292, monthlyBefore: 2100, monthlyAfter: 1764 } }
+      : option) }
+    wrap(<PlanCard plan={discounted} onSubscribe={() => {}} />)
+    const row = screen.getByTestId('duration-o-q')
+    expect(row).toHaveTextContent('Rs 6,300')
+    expect(row).toHaveTextContent('Rs 5,292')
+    expect(screen.getByTestId('duration-discount-o-q')).toHaveTextContent('16% off')
+    fireEvent.click(row)
+    expect(screen.getByTestId('plan-price')).toHaveTextContent('5,292')
+    expect(screen.getByTestId('plan-discount-price')).toHaveTextContent('Rs 6,300')
+    expect(screen.getByTestId('plan-effective-monthly')).toHaveTextContent('Rs 1,764')
+  })
+
+  it('shows the server-computed discount in the selected price and duration row', () => {
+    const discounted = { ...essential, pricingOptions: essential.pricingOptions.map((option: any) => option.id === 'o-q'
+      ? { ...option, discount: { type: 'PERCENT', value: 16, label: '16% off', amount: 1008, priceBefore: 6300, priceAfter: 5292, monthlyBefore: 2100, monthlyAfter: 1764 } }
+      : option) }
+    wrap(<PlanCard plan={discounted} onSubscribe={() => {}} />)
+    const row = screen.getByTestId('duration-o-q')
+    expect(row).toHaveTextContent('Rs 6,300')
+    expect(row).toHaveTextContent('Rs 5,292')
+    expect(screen.getByTestId('duration-discount-o-q')).toHaveTextContent('16% off')
+    fireEvent.click(row)
+    expect(screen.getByTestId('plan-price')).toHaveTextContent('5,292')
+    expect(screen.getByTestId('plan-discount-price')).toHaveTextContent('Rs 6,300')
+    expect(screen.getByTestId('plan-effective-monthly')).toHaveTextContent('Rs 1,764')
   })
 })
 

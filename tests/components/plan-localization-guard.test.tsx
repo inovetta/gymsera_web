@@ -19,7 +19,7 @@ afterEach(cleanup)
 
 /** Text the server sends, shown as sent in every language. It is removed before the scan. */
 const SERVER_TEXT = ['Essential', 'Gym access without locker or treadmill.', 'Quarterly', 'Annual', 'Default', '1 month', '3 months', '12 months',
-  '5% off for 2–3 members', '3 months at monthly price', '12 months at monthly price', 'Referral 10% off', 'Duration discount', 'Sales tax']
+  '5% off for 2 to 3 members', '3 months at monthly price', '12 months at monthly price', 'Referral 10% off', 'Duration discount', 'Sales tax']
 
 const ENGLISH_LABELS = ['Save', 'per month', 'a month', 'From ', 'Duration', 'Total', 'Period', 'Plan price', 'Subscribe Now', 'Start Free Trial', 'Trial Plan',
   'Full gym access', 'Locker room access', 'Free parking', 'Up to', 'visits', 'Freeze up to', 'joining fee', 'Joining fee', 'Security deposit', 'Women only',
@@ -35,7 +35,7 @@ const withOptions = {
     o({ id: 'a', label: 'Default', durationValue: 1, durationLabel: '1 month', price: '2500.00', effectiveMonthly: 2500, savings: null }),
     o({ id: 'b', label: 'Quarterly', durationValue: 3, durationLabel: '3 months', price: '6300.00', effectiveMonthly: 2100, savings: { amount: 1200, percent: 16, comparisonLabel: '3 months at monthly price' } }),
     o({ id: 'c', label: 'Annual', durationValue: 12, durationLabel: '12 months', price: '24000.00', effectiveMonthly: 2000, savings: { amount: 6000, percent: 20, comparisonLabel: '12 months at monthly price' } }),
-    o({ id: 'f', label: 'Family', membershipType: 'FAMILY', durationValue: 1, durationLabel: '1 month', price: '2500.00', familyPlan: { id: 'fp', capacity: 5, minMembers: 2, maxMembers: 5, summary: ['5% off for 2–3 members'] } }),
+    o({ id: 'f', label: 'Family', membershipType: 'FAMILY', durationValue: 1, durationLabel: '1 month', price: '2500.00', familyPlan: { id: 'fp', capacity: 5, minMembers: 2, maxMembers: 5, summary: ['5% off for 2 to 3 members'] } }),
   ],
 }
 const trial = { ...withOptions, id: 'p2', isTrial: true, audience: 'MEN', visitLimit: null, freezeLimitDays: 0 }
