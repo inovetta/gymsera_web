@@ -145,11 +145,25 @@ export interface PricingOption {
   currency?: string
   /** Null for options that are not month based. */
   effectiveMonthly?: string | number | null
+  /** Server-computed option-price discount. Null when no currently sellable discount applies. */
+  discount?: PricingDiscount | null
   savings?: PlanSavings | null
   status?: string
   allowedActions?: Record<string, unknown>
   /** NEW-434: on a FAMILY option, the server's family plan rules. Absent on an older API: the option is then not offered. */
   familyPlan?: FamilyPlanInfo | null
+}
+
+/** NEW-437: fields come from the quote calculator; the browser does no discount arithmetic. */
+export interface PricingDiscount {
+  type: 'PERCENT' | 'FIXED'
+  value: string | number
+  label: string
+  amount: string | number
+  priceBefore: string | number
+  priceAfter: string | number
+  monthlyBefore?: string | number | null
+  monthlyAfter?: string | number | null
 }
 
 /** NEW-434: what a traveller may see of a family plan. Sizes and text are the server's; the browser never derives a price from them. */

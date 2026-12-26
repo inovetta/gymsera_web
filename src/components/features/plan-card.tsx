@@ -31,6 +31,7 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
   const [pickedId, setPickedId] = useState<string | null>(null)
   // The shortest monthly option is chosen to begin with, so the price shows at once.
   const picked = options.find((o) => o.id === pickedId) ?? defaultOption(options)
+  const pickedDiscount = picked?.discount ?? null
   const currency = plan.currency
   const audienceBadge = audienceLabel(plan.audience, locale)
   const family = onStartFamily ? familyOptions(plan) : []
@@ -102,12 +103,18 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
           {options.length > 0 ? (
             <>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-primary" data-testid="plan-price">{formatAmount(picked?.price, picked?.currency || currency, locale)}</span>
+                <span className="text-3xl font-bold text-primary" data-testid="plan-price">{formatAmount(pickedDiscount?.priceAfter ?? picked?.price, picked?.currency || currency, locale)}</span>
                 {picked?.durationLabel && <span className="text-muted-foreground text-sm">/ {picked.durationLabel}</span>}
               </div>
-              {picked && picked.effectiveMonthly !== null && picked.effectiveMonthly !== undefined && picked.effectiveMonthly !== '' && (
+              {pickedDiscount && (
+                <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground" data-testid="plan-discount-price">
+                  <del>{formatAmount(pickedDiscount.priceBefore, picked?.currency || currency, locale)}</del>
+                  <Badge variant="success" data-testid="plan-discount-label">{pickedDiscount.label}</Badge>
+                </p>
+              )}
+              {picked && (pickedDiscount?.monthlyAfter ?? picked.effectiveMonthly) !== null && (pickedDiscount?.monthlyAfter ?? picked.effectiveMonthly) !== undefined && (pickedDiscount?.monthlyAfter ?? picked.effectiveMonthly) !== '' && (
                 <p className="text-xs text-muted-foreground mt-1" data-testid="plan-effective-monthly">
-                  {priceText('aMonth', locale, { amount: formatAmount(picked.effectiveMonthly, picked.currency || currency, locale) })}
+                  {priceText('aMonth', locale, { amount: formatAmount(pickedDiscount?.monthlyAfter ?? picked.effectiveMonthly, picked.currency || currency, locale) })}
                 </p>
               )}
               {plan.startingPrice != null && plan.startingPrice !== '' && (
@@ -123,7 +130,8 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
                   const cur = o.currency || currency
                   const selected = o.id === picked?.id
                   // Every figure below is the server's: price, per-month rate, saving amount and its comparison text.
-                  const perMonth = o.durationUnit === 'MONTH' && Number(o.durationValue) > 1 && o.effectiveMonthly !== null && o.effectiveMonthly !== undefined && o.effectiveMonthly !== ''
+                  const monthly = o.discount?.monthlyAfter ?? o.effectiveMonthly
+                  const perMonth = o.durationUnit === 'MONTH' && Number(o.durationValue) > 1 && monthly !== null && monthly !== undefined && monthly !== ''
                   return (
                     <button
                       key={o.id}
@@ -140,11 +148,15 @@ export function PlanCard({ plan, onSubscribe, highlighted = false, onStartFamily
                     >
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="font-medium">{o.durationLabel || o.label}</span>
-                        <span className="font-semibold">{formatAmount(o.price, cur, locale)}</span>
+                        <span className="flex items-baseline gap-2 font-semibold">
+                          {o.discount ? <del className="text-xs text-muted-foreground">{formatAmount(o.discount.priceBefore, cur, locale)}</del> : null}
+                          <span>{formatAmount(o.discount?.priceAfter ?? o.price, cur, locale)}</span>
+                          {o.discount ? <Badge variant="success" data-testid={`duration-discount-${o.id}`}>{o.discount.label}</Badge> : null}
+                        </span>
                       </span>
                       {perMonth && (
                         <span className="block text-xs text-muted-foreground" data-testid={`duration-per-month-${o.id}`}>
-                          {priceText('perMonth', locale, { amount: formatAmount(o.effectiveMonthly, cur, locale) })}
+                          {priceText('perMonth', locale, { amount: formatAmount(monthly, cur, locale) })}
                         </span>
                       )}
                       {o.savings && (
