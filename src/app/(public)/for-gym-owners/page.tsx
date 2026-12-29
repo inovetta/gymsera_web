@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { packagesApi } from '@/lib/api/packages'
-import { formatCurrency } from '@/lib/utils'
-import { cn } from '@/lib/utils'
+import { billingPlansApi } from '@/lib/api/billing-plans'
+import { branchCountText, ownerPlanTitle, publicHostPlans } from '@/lib/owner-plans'
+import { cn, formatCurrency } from '@/lib/utils'
 
 const benefits = [
   {
@@ -100,12 +100,13 @@ const faqs = [
 ]
 
 export default function ForGymOwnersPage() {
-  const { data: packagesData, isLoading: packagesLoading } = useQuery({
-    queryKey: ['packages'],
-    queryFn: () => packagesApi.getPackages(),
+  // The real catalog: the same GET /billing/plans the app reads (BillingPlan rows). No prices live in the website.
+  const { data: plansData, isLoading: plansLoading } = useQuery({
+    queryKey: ['public-billing-plans'],
+    queryFn: () => billingPlansApi.getPlans(),
   })
 
-  const packages = packagesData?.data?.filter((p) => p.status === 'ACTIVE') || []
+  const plans = publicHostPlans(plansData?.data?.plans)
 
   return (
     <div className="pt-16 overflow-x-hidden">
@@ -221,54 +222,37 @@ export default function ForGymOwnersPage() {
             <p className="text-muted-foreground mt-3">Scale as you grow. No hidden fees.</p>
           </div>
 
-          {packagesLoading ? (
+          {plansLoading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-64 rounded-xl" />)}
             </div>
-          ) : packages.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
+          ) : plans.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground" data-testid="pricing-contact">
               <p>Contact us for pricing information</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {packages.map((pkg, i) => (
-                <Card key={pkg.id} className={cn('relative', i === 1 && 'border-primary shadow-lg shadow-primary/10 scale-105')}>
-                  {i === 1 && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                      <Badge className="bg-primary text-white">Most Popular</Badge>
-                    </div>
-                  )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="owner-plans">
+              {plans.map((plan) => (
+                <Card key={plan.id} data-testid="owner-plan">
                   <CardHeader className="pb-4">
-                    <h3 className="text-xl font-bold">{pkg.name}</h3>
-                    {pkg.description && <p className="text-sm text-muted-foreground">{pkg.description}</p>}
+                    <h3 className="text-xl font-bold">{ownerPlanTitle(plan)}</h3>
                     <div className="mt-4">
-                      <span className="text-3xl font-bold text-primary">{formatCurrency(pkg.price)}</span>
-                      <span className="text-muted-foreground text-sm">/{pkg.billingCycle.toLowerCase()}</span>
+                      <span className="text-3xl font-bold text-primary">{formatCurrency(plan.monthlyPrice, plan.currency)}</span>
+                      <span className="text-muted-foreground text-sm">/month</span>
                     </div>
+                    <p className="text-sm text-muted-foreground">
+                      or {formatCurrency(plan.annualPrice, plan.currency)}/year
+                    </p>
                   </CardHeader>
                   <CardContent>
                     <ul className="space-y-2 mb-6">
                       <li className="flex items-center gap-2 text-sm">
                         <CheckCircle className="h-4 w-4 text-success" />
-                        Up to {pkg.maxBranches} branches
+                        {branchCountText(plan.branchCount)}
                       </li>
-                      <li className="flex items-center gap-2 text-sm">
-                        <CheckCircle className="h-4 w-4 text-success" />
-                        Up to {pkg.maxMembers} members
-                      </li>
-                      <li className="flex items-center gap-2 text-sm">
-                        <CheckCircle className="h-4 w-4 text-success" />
-                        Up to {pkg.maxTrainers} trainers
-                      </li>
-                      {Object.entries(pkg.featureFlags || {}).filter(([, v]) => v).map(([key]) => (
-                        <li key={key} className="flex items-center gap-2 text-sm">
-                          <CheckCircle className="h-4 w-4 text-success" />
-                          {key.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
-                        </li>
-                      ))}
                     </ul>
                     <Link href="/gym-owner/register">
-                      <Button className="w-full" variant={i === 1 ? 'default' : 'outline'}>
+                      <Button className="w-full" variant="outline">
                         Get Started
                       </Button>
                     </Link>
